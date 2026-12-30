@@ -16,7 +16,7 @@ import {Cycles} from './Cycles'
 import {api} from './api'
 import {Media,Picker} from './Media'
 
-const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Файлы','Настройки']
+const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Настройки']
 const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
 
 function Admin(){
@@ -199,6 +199,9 @@ function Admin(){
       tab==='Новости и заметки'?<><button className="primary" onClick={()=>edit({...blank,kind:'Новость'})}>+ Новая запись</button>
         <p>Анонсы вышедших глав появляются в <a href="/news" target="_blank">ленте сайта</a> автоматически.</p>
         <Listing items={posts} open={open} posts/></>:
+      tab==='Видео'?<><p>Загрузите ролик, укажите описание и источник, затем отметьте «Опубликовать в разделе „Видео“ и RSS». Обработка длинного видео может занять несколько минут.</p>
+        <div className="row"><a href="/videos" target="_blank" rel="noopener">Открыть видео на сайте ↗</a><a href="/rss.xml" target="_blank" rel="noopener">RSS-лента ↗</a></div>
+        <Media key="video" kind="video"/></>:
       tab==='Файлы'?<><Media/>{book&&<section className="card">
       <h2>Файлы для скачивания</h2><p>После выхода первой главы файлы доступны всем. Обновляйте их вручную.</p>
       {['epub','pdf'].map(fmt=><div className="row line" key={fmt}><strong>{fmt.toUpperCase()} · {data.formats.includes(fmt)?'Загружен':'Нет файла'}</strong>

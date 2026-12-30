@@ -7,10 +7,11 @@
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
 
+<th:block th:replace="~{sharing :: head}"></th:block>
 </head>
 <body>
 <header><a class="brand" href="/" th:text="${author}"></a>
-<a href="/news">Новости и заметки</a>
+<a href="/news">Новости и заметки</a><a href="/videos">Видео</a>
 <a href="#books" th:if="${book}">Книги</a>
 <a href="#cycles" th:if="${!cycles.isEmpty()}">Циклы</a>
 <a th:unless="${book}" href="/admin">Кабинет автора</a></header>
@@ -79,5 +80,5 @@
 <div class="row"><h2>Новости и заметки</h2><a href="/news">Все записи</a></div>
 <a class="line" th:each="n : ${news}" th:href="${n.url}"><b th:text="${n.title}"></b>
 [[${n.kind}]] · [[${#temporals.format(n.publishedAt,'dd.MM.yyyy')}]]</a></section>
-</main><script src="/slides.js"></script><script type="module" src="/resume.js"></script></body>
+<div th:replace="~{sharing :: links}"></div></main><script src="/slides.js"></script><script type="module" src="/resume.js"></script></body>
 </html>

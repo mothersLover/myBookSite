@@ -57,7 +57,7 @@ public class MediaApi {
         }
     }
 
-    public record Metadata(String title,String description,String caption,String credit,boolean ai,boolean visible){}
+    public record Metadata(String title,String description,String caption,String credit,boolean ai,boolean visible,boolean listed){}
 
     @PostMapping("/admin/api/media/{id}")
     Asset update(@PathVariable UUID id,@RequestBody Metadata m){
@@ -71,10 +71,11 @@ public class MediaApi {
             (m.description().isBlank()||(!m.ai()&&m.credit().isBlank())))
             throw new ResponseStatusException(BAD_REQUEST,"Для публикации укажите описание и источник или отметьте создание с помощью ИИ.");
         return db.sql("""
-            update media set title=?,description=?,caption=?,credit=?,ai=?,visible=?
+            update media set title=?,description=?,caption=?,credit=?,ai=?,visible=?,
+                listed_at=case when ? then coalesce(listed_at,editorial_now()) end
             where id=? returning *
             """).params(m.title().strip(),m.description().strip(),m.caption().strip(),m.credit().strip(),
-            m.ai(),m.visible(),id).query(Asset.class).single();
+            m.ai(),m.visible(),m.listed()&&m.visible()&&old.kind().equals("video"),id).query(Asset.class).single();
     }
 
     @DeleteMapping("/admin/api/media/{id}")

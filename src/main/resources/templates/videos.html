@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[${video != null ? video.title : 'Видео'}]] · [[${author}]]</title>
+<th:block th:replace="~{sharing :: head}"></th:block>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header><a class="brand" href="/" th:text="${author}"></a><a href="/news">Новости и заметки</a><a href="/videos">Видео</a></header>
+<main class="panel">
+<th:block th:unless="${video}">
+<h1>Видео</h1>
+<p th:if="${videos.isEmpty()}">Здесь появятся первые ролики.</p>
+<div class="video-grid">
+<a th:each="v : ${videos}" th:href="|/videos/${v.id}|">
+<div><img loading="lazy" th:src="|/media/${v.id}/thumb|" th:alt="${v.description}"><span aria-hidden="true">▶</span></div>
+<strong th:text="${v.title}"></strong>
+<time th:text="${#temporals.format(v.listedAt,'dd.MM.yyyy')}"></time>
+</a>
+</div>
+</th:block>
+<th:block th:if="${video}">
+<h1 th:text="${video.title}"></h1>
+<div th:replace="~{attachment :: media(${video})}"></div>
+<p style="white-space:pre-line" th:text="${video.description}"></p>
+<a class="line" href="/videos">Все видео</a>
+</th:block>
+<div th:replace="~{sharing :: links}"></div>
+</main></body></html>

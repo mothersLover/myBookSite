@@ -89,6 +89,12 @@ public class AdminApi {
             .query(Integer.class).optional().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
+    private static String teaser(String value){
+        String text=Objects.toString(value,"").strip();
+        if(text.length()>300)throw new ResponseStatusException(BAD_REQUEST,"Анонс должен быть не длиннее 300 символов.");
+        return text;
+    }
+
     @Transactional
     @PostMapping("/chapters")
     long saveChapter(@RequestBody Chapter c) {
@@ -102,19 +108,19 @@ public class AdminApi {
         if (part.length()>150) throw new ResponseStatusException(BAD_REQUEST);
         if (c.id()==0){
             long id=db.sql("""
-                insert into chapters(book_id,position,title,body,published,scheduled_at,published_at,part,rich)
-                values (?,?,?,?,?,?,case when ? then editorial_now() end,?,?) returning id
+                insert into chapters(book_id,position,title,body,published,scheduled_at,published_at,part,rich,teaser)
+                values (?,?,?,?,?,?,case when ? then editorial_now() end,?,?,?) returning id
                 """).params(c.bookId(),c.position(),c.title().strip(),body,c.published(),
-                    c.scheduledAt(),c.published(),part,c.rich()).query(Long.class).single();
+                    c.scheduledAt(),c.published(),part,c.rich(),teaser(c.teaser())).query(Long.class).single();
             media.bind(id,body,c.rich());
             return id;
         }
         int count=db.sql("""
             update chapters set position=?,title=?,body=?,published=?,scheduled_at=?,
                 published_at=case when ? then case when published then published_at else editorial_now() end end,
-                part=?, rich=?, revision=revision+1 where id=? and book_id=? and revision=?
+                part=?, rich=?, teaser=?, revision=revision+1 where id=? and book_id=? and revision=?
             """).params(c.position(),c.title().strip(),body,c.published(),c.scheduledAt(),
-                c.published(),part,c.rich(),c.id(),c.bookId(),c.revision()).update();
+                c.published(),part,c.rich(),teaser(c.teaser()),c.id(),c.bookId(),c.revision()).update();
         if (count==0) throw Publication.stale();
         media.bind(c.id(),body,c.rich());
         return c.id();
@@ -159,7 +165,7 @@ public class AdminApi {
 
     @GetMapping("/posts")
     List<Post> posts() {
-        return db.sql("select id,title,'' as body,kind,published,scheduled_at,published_at,revision,attachment from posts order by id desc")
+        return db.sql("select id,title,'' as body,kind,published,scheduled_at,published_at,revision,attachment,teaser from posts order by id desc")
             .query(Post.class).list();
     }
 
@@ -177,16 +183,16 @@ public class AdminApi {
         media.check(p.attachment(),null);
         if (p.id()==0)
             return db.sql("""
-                insert into posts(title,body,kind,published,scheduled_at,published_at,attachment)
-                values (?,?,?,?,?,case when ? then editorial_now() end,?) returning id
-                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published(),p.attachment())
+                insert into posts(title,body,kind,published,scheduled_at,published_at,attachment,teaser)
+                values (?,?,?,?,?,case when ? then editorial_now() end,?,?) returning id
+                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published(),p.attachment(),teaser(p.teaser()))
                 .query(Long.class).single();
         if (db.sql("""
             update posts set title=?,body=?,kind=?,published=?,scheduled_at=?,
                 published_at=case when ? then coalesce(published_at,editorial_now()) end,
-                attachment=?,revision=revision+1 where id=? and revision=?
+                attachment=?,teaser=?,revision=revision+1 where id=? and revision=?
             """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),
-                p.published(),p.attachment(),p.id(),p.revision()).update()==0) throw Publication.stale();
+                p.published(),p.attachment(),teaser(p.teaser()),p.id(),p.revision()).update()==0) throw Publication.stale();
         return p.id();
     }
 

@@ -38,6 +38,7 @@ public class Downloads {
     @PostMapping("/admin/api/books/{id}/files/{format:pdf|epub}")
     synchronized boolean upload(@PathVariable long id,@PathVariable String format,
                                 @RequestParam MultipartFile file) throws IOException {
+        if(file.getSize()>100L*1024*1024)throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
         library.book(id);
         var old = library.formats(id).contains(format) ? key(id,format) : null;
         var uuid = UUID.randomUUID();

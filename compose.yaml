@@ -22,6 +22,7 @@ services:
       SPRING_DATASOURCE_USERNAME: books
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:${PORT:-8080}}
       AUTHOR_NAME: ${AUTHOR_NAME:-Книги автора}
     volumes:
       - downloads:/files

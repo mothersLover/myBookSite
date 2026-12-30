@@ -3,24 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Новости и заметки</title>
+<title>[[${post != null ? post.title : 'Новости и заметки'}]] · [[${author}]]</title>
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
 
+<th:block th:replace="~{sharing :: head}"></th:block>
 </head>
 <body>
-<header><a class="brand" href="/" th:text="${author}"></a><a href="/news">Новости и заметки</a></header>
+<header><a class="brand" href="/" th:text="${author}"></a><a href="/news">Новости и заметки</a><a href="/videos">Видео</a></header>
 <main class="panel" th:unless="${post}">
 <h1>Новости и заметки</h1>
 <p th:if="${news.isEmpty()}">Записей пока нет.</p>
 <a class="line" th:each="n : ${news}" th:href="${n.url}"><b th:text="${n.title}"></b>
 [[${n.kind}]] · [[${#temporals.format(n.publishedAt,'dd.MM.yyyy')}]]</a>
-</main>
+<div th:replace="~{sharing :: links}"></div></main>
 <main class="page" th:if="${post}">
 <p>[[${post.kind}]] · [[${#temporals.format(post.publishedAt,'dd.MM.yyyy')}]]</p>
 <h1 th:text="${post.title}"></h1>
 <section th:if="${attachment}"><div th:replace="~{attachment :: media(${attachment})}"></div></section>
 <article style="white-space:pre-line" th:text="${post.body}"></article>
 <a href="/news">Все записи</a>
-</main></body>
+<div th:replace="~{sharing :: links}"></div></main></body>
 </html>

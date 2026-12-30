@@ -10,6 +10,6 @@ export async function api(url, body, method = body ? 'POST' : 'GET') {
     const error=await r.json()
     throw Error(error.message||'Не удалось выполнить действие. Проверьте данные.')
   }
-  if(!r.ok) throw Error('Проверьте поля и формат файла. Максимальный размер файла — 100 МБ.')
+  if(!r.ok) throw Error('Проверьте поля и формат файла. Лимит видео — 500 МБ, остальных файлов — 100 МБ.')
   return r.json()
 }

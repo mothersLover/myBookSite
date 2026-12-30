@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
 
+<th:block th:replace="~{sharing :: head}"></th:block>
 </head>
 <body class="reader">
 <header>
@@ -30,7 +31,7 @@
 <p th:if="${next == null and following == null}">Это последняя опубликованная глава.</p>
 <a th:if="${prev}" th:href="|/read/${prev.id}|">← [[${prev.title}]]</a>
 <a th:href="|/books/${book.id}#contents|">Оглавление</a>
-</nav></main>
+</nav><th:block th:unless="${preview}"><div th:replace="~{sharing :: links}"></div></th:block></main>
 <script type="module" src="/reader.js"></script>
 </body>
 </html>

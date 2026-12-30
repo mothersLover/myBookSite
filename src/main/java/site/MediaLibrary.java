@@ -11,7 +11,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class MediaLibrary {
     public record Asset(UUID id,String kind,String extension,String filename,long bytes,String title,
-            String description,String caption,String credit,boolean ai,boolean visible,LocalDateTime created) {
+            String description,String caption,String credit,boolean ai,boolean visible,LocalDateTime created,LocalDateTime listedAt) {
         public String attribution(){
             var lines=new ArrayList<String>();
             if(!caption.isBlank())lines.add(caption);
@@ -29,6 +29,11 @@ public class MediaLibrary {
             select * from media where id=? and (? or (visible and
                 exists(select 1 from media_usage where media_id=media.id and live)))
             """).params(id,admin).query(Asset.class).optional().orElse(null);
+    }
+
+    List<Asset> videos(){
+        return db.sql("select * from media where listed_at is not null order by listed_at desc,id")
+            .query(Asset.class).list();
     }
 
     void check(UUID id,String kind){

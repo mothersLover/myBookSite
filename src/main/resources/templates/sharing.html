@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<th:block th:fragment="head">
+<link rel="alternate" type="application/rss+xml" th:title="|${author} · Публикации|" th:href="|${site}/rss.xml|">
+<th:block th:if="${card != null}">
+<link rel="canonical" th:href="${site + card.path}">
+<meta name="description" th:content="${card.description()}">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:site_name" th:content="${author}">
+<meta property="og:type" th:content="${card.kind == 'Видео' ? 'video.other' : 'article'}">
+<meta property="og:url" th:content="${site + card.path}">
+<meta property="og:title" th:content="${card.headline()}">
+<meta property="og:description" th:content="${card.description()}">
+<meta property="og:image" th:content="|${site}/cards${card.path}.jpg|">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" th:content="${card.headline()}">
+<meta th:if="${card.publishedAt != null and card.kind != 'Видео'}" property="article:published_time"
+ th:content="${card.date().toOffsetDateTime().toString()}">
+</th:block>
+</th:block>
+</head>
+<body>
+<div th:fragment="links" class="share-links">
+<th:block th:if="${card != null}">
+<button type="button" class="copy-url" th:attr="data-url=${site + card.path}">Скопировать ссылку</button>
+<th:block th:if="${#strings.startsWith(site,'https://')}">
+<a rel="noopener noreferrer" target="_blank" th:href="@{https://t.me/share/url(url=${site+card.path},text=${card.headline()})}">Telegram</a>
+<a rel="noopener noreferrer" target="_blank" th:href="@{https://vk.com/share.php(url=${site+card.path})}">ВКонтакте</a>
+</th:block>
+</th:block>
+<a href="/rss.xml">RSS-лента</a>
+<script src="/share.js" defer></script>
+</div>
+</body></html>

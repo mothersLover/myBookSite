@@ -14,13 +14,30 @@ import static org.springframework.http.HttpStatus.*;
 class MediaStorage {
     private final Path root=Path.of("/files");
     private static final Map<String,String> DEMUXERS=Map.of(
-        "jpg","jpeg_pipe","jpeg","jpeg_pipe","webp","webp_pipe","png","png_pipe","mp4","mov");
+        "jpg","jpeg_pipe","jpeg","jpeg_pipe","webp","webp_pipe","png","png_pipe","mp4","mov","mov","mov","webm","matroska");
 
     Path path(UUID id,String variant) { return root.resolve(id+"-"+variant); }
 
     void remove(UUID id) throws IOException {
-        for (String v:List.of("original","thumb","display","stream"))
+        for (String v:List.of("original","thumb","display","stream","card"))
             Files.deleteIfExists(path(id,v));
+    }
+
+    private static final Set<String> VIDEO=Set.of("mp4","mov","webm");
+
+    synchronized Path card(UUID id,String extension) throws IOException {
+        var file=path(id,"card");
+        if(!Files.exists(file)){
+            try{
+                convert(id,extension,"card","-frames:v","1","-vf",
+                    "scale=600:630:force_original_aspect_ratio=increase,crop=600:630",
+                    "-c:v","mjpeg","-q:v","3","-f","image2","-update","1");
+            }catch(RuntimeException|IOException e){
+                Files.deleteIfExists(file);
+                throw e;
+            }
+        }
+        return file;
     }
 
     private void convert(UUID id,String ext,String variant,String... args) throws IOException {
@@ -33,7 +50,7 @@ class MediaStorage {
         var process=new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         try {
-            if (!process.waitFor(180,TimeUnit.SECONDS) || process.exitValue()!=0 ||
+            if (!process.waitFor(variant.equals("stream")?900:180,TimeUnit.SECONDS) || process.exitValue()!=0 ||
                 !Files.exists(out) || Files.size(out)==0)
                 throw new ResponseStatusException(BAD_REQUEST,"Не удалось обработать файл. Проверьте формат и размер.");
         } catch (InterruptedException ex) {
@@ -46,11 +63,13 @@ class MediaStorage {
 
     synchronized String store(UUID id,MultipartFile file,String ext) throws IOException {
         if (file.isEmpty()) throw new ResponseStatusException(BAD_REQUEST,"Пустой файл.");
+        if(!VIDEO.contains(ext)&&file.getSize()>100L*1024*1024)
+            throw new ResponseStatusException(BAD_REQUEST,"До 100 МБ для картинок и документов.");
         Path source=path(id,"original");
         file.transferTo(source);
         if (!DEMUXERS.containsKey(ext)) {
             if (document(source,ext))return "document";
-            throw new ResponseStatusException(BAD_REQUEST,"Нужен JPG, PNG, WebP, MP4, PDF, EPUB или DOCX.");
+            throw new ResponseStatusException(BAD_REQUEST,"Нужен JPG, PNG, WebP, MP4, MOV, WebM, PDF, EPUB или DOCX.");
         }
         for(String variant:List.of("thumb","display")){
             int side=variant.equals("thumb")?480:1600;
@@ -58,7 +77,7 @@ class MediaStorage {
                 "scale=w='min("+side+",iw)':h='min("+side+",ih)':force_original_aspect_ratio=decrease",
                 "-c:v","libwebp","-quality","84","-f","webp");
         }
-        if(!ext.equals("mp4")) return "image";
+        if(!VIDEO.contains(ext)) return "image";
         convert(id,ext,"stream","-map","0:v:0","-map","0:a:0?","-vf",
             "scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
             "-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p",

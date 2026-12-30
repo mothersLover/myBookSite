@@ -11,13 +11,13 @@ import static org.springframework.http.HttpStatus.*;
 public class Library {
     public record Book(long id, String title, String description, int planned, UUID cover, UUID trailer, int released) {}
     public record Chapter(long id, long bookId, int position, String title, String body, boolean published,
-        LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part, boolean rich) {}
+        LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part, boolean rich, String teaser) {}
     public record Item(long id, int position, String title, boolean published,
         LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part) {}
 
     public record Settings(String author,Long featured) {}
     public record Post(long id,String title,String body,String kind,boolean published,
-                       LocalDateTime scheduledAt,LocalDateTime publishedAt,int revision,UUID attachment) {}
+                       LocalDateTime scheduledAt,LocalDateTime publishedAt,int revision,UUID attachment,String teaser) {}
     public record News(String title,String kind,LocalDateTime publishedAt,String url) {}
 
     Optional<Settings> settings() {

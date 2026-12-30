@@ -4,7 +4,7 @@ import {api} from './api'
 import './media.css'
 
 const kinds={image:'Изображения',video:'Видео',document:'Документы'}
-const accept={image:'.jpg,.jpeg,.png,.webp',video:'.mp4',document:'.pdf,.epub,.docx'}
+const accept={image:'.jpg,.jpeg,.png,.webp',video:'.mp4,.mov,.webm',document:'.pdf,.epub,.docx'}
 const url=(item,variant='thumb')=>'/media/'+item.id+'/'+variant
 const size=n=>n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(1)+' МБ'
 
@@ -18,15 +18,15 @@ function Cards({items,select}){
     <button type="button" className="tile" key={item.id} onClick={()=>select(item)}>
       <Thumb item={item}/>
       <strong>{item.title}</strong>
-      <span>{item.kind==='video'?'▶ ':''}{item.visible?'Для читателей':'Только я'} · {size(item.bytes)}</span>
+      <span>{item.kind==='video'?'▶ ':''}{item.listedAt?'В разделе «Видео»':item.visible?'Для читателей':'Только я'} · {size(item.bytes)}</span>
     </button>)}</div>
 }
 
 export function Details({initial,close,update,remove}){
-  const [file,setFile]=useState(initial),[used,setUsed]=useState([])
+  const [file,setFile]=useState({...initial,listed:!!initial.listedAt}),[used,setUsed]=useState([])
   const [error,setError]=useState(''),[busy,setBusy]=useState(false)
   const ref=useRef()
-  const changed=Object.keys(file).some(key=>file[key]!==initial[key])
+  const changed=Object.keys(file).some(key=>file[key]!== (key==='listed'?!!initial.listedAt:initial[key]))
   const visual=file.kind!=='document'
   useEffect(()=>{
     ref.current.showModal()
@@ -70,10 +70,14 @@ export function Details({initial,close,update,remove}){
           {field('caption','Подпись')}
           {visual&&<label className="ai-check"><input type="checkbox" checked={file.ai} onChange={e=>setFile({...file,ai:e.target.checked})}/>Создано с помощью нейросети</label>}
           {field('credit','Источник и лицензия',visual&&file.visible&&!file.ai)}
-          <label>Кто видит<select value={file.visible?'public':'private'} onChange={e=>setFile({...file,visible:e.target.value==='public'})}>
+          <label>Кто видит<select value={file.visible?'public':'private'} onChange={e=>setFile({...file,visible:e.target.value==='public',listed:e.target.value==='public'&&file.listed})}>
             <option value="private">Только я</option><option value="public">Читатели после публикации</option>
           </select></label>
-          <p>{file.visible?'Доступ откроется вместе с книгой, главой или записью.':'Файл скрыт от читателей во всех публикациях.'}</p>
+          {file.kind==='video'&&<label className="ai-check"><input type="checkbox" checked={file.listed}
+            onChange={e=>setFile({...file,listed:e.target.checked,visible:e.target.checked||file.visible})}/>
+            Опубликовать в разделе «Видео» и RSS</label>}
+          {initial.listedAt&&<p><a target="_blank" rel="noopener" href={'/videos/'+file.id}>Смотреть на сайте</a> · <a target="_blank" rel="noopener" href={'/cards/videos/'+file.id+'.jpg'}>Карточка ссылки</a></p>}
+          <p>{file.listed?'После сохранения ролик будет доступен всем.':file.visible?'Доступ откроется вместе с книгой, главой или записью.':'Файл скрыт от читателей во всех публикациях.'}</p>
           {error&&<p role="alert">{error}</p>}
           <div className="row"><button className="primary">Сохранить</button>
             {remove&&<button type="button" className="remove" onClick={()=>send(true)}>Удалить</button>}</div>
@@ -97,7 +101,10 @@ export function Media({kind,pick}){
     for(const [i,file] of list.entries()){
       setStatus('Загрузка и обработка · '+(i+1)+' из '+list.length+' · '+file.name)
       try{
-        if(file.size>104857600)throw Error('Размер превышает 100 МБ.')
+        const video=/\.(mp4|mov|webm)$/i.test(file.name)
+        if(kind==='video'&&!video)throw Error('Выберите MP4, MOV или WebM.')
+        const limit=video?500:100
+        if(file.size>limit*1048576)throw Error('Размер превышает '+limit+' МБ.')
         const form=new FormData()
         form.append('file',file)
         const asset=await api('media',form)
@@ -113,10 +120,10 @@ export function Media({kind,pick}){
     [f.title,f.filename,f.description,f.credit,f.caption].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   return <section className="media-library">
     <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();upload([...e.dataTransfer.files])}}>
-      <div><b>Перетащите файлы сюда</b><p>{kind?accept[kind]:'JPG, PNG, WebP, MP4, PDF, EPUB, DOCX'} · до 100 МБ каждый</p></div>
+      <div><b>Перетащите файлы сюда</b><p>{kind?accept[kind]:'JPG, PNG, WebP, MP4, MOV, WebM, PDF, EPUB, DOCX'} · {kind==='video'?'до 500 МБ':kind?'до 100 МБ':'видео до 500 МБ, остальные до 100 МБ'}</p></div>
       <input type="file" hidden ref={input} multiple accept={accept[kind]||Object.values(accept).join(',')}
         onChange={e=>{upload([...e.target.files]);e.target.value=''}}/>
-      <button type="button" disabled={busy} className="primary" onClick={()=>input.current.click()}>+ Загрузить файлы</button>
+      <button type="button" disabled={busy} className="primary" onClick={()=>input.current.click()}>{kind==='video'?'+ Загрузить видео':'+ Загрузить файлы'}</button>
     </div>
     {status&&<p role="status">{status}</p>}
     <div className="filters">

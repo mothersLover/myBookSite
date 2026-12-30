@@ -1,7 +1,6 @@
 package site;
 
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -15,15 +14,17 @@ public class Pages {
     private final MediaLibrary media;
     private final Cycles cycles;
     private final Galleries galleries;
-    Pages(Galleries galleries,Library library,MediaLibrary media,Cycles cycles) {
+    private final Publications publications;
+    Pages(Publications publications,Galleries galleries,Library library,MediaLibrary media,Cycles cycles) {
+        this.publications=publications;
         this.galleries=galleries;
         this.library=library;
         this.media=media;
         this.cycles=cycles;
     }
 
-    @Value("${AUTHOR_NAME:Книги автора}") String author;
-    @ModelAttribute("author") String author() { return library.settings().map(Settings::author).orElse(author); }
+    @ModelAttribute("author") String author(){return publications.author();}
+    @ModelAttribute("site") String site(){return publications.base;}
 
     @GetMapping("/login") String login() { return "login"; }
     @GetMapping("/admin") String admin() { return "admin"; }
@@ -78,6 +79,20 @@ public class Pages {
         return "cycle";
     }
 
+    @GetMapping("/videos")
+    String videos(Model model){
+        model.addAttribute("videos",media.videos());
+        return "videos";
+    }
+
+    @GetMapping("/videos/{id}")
+    String video(@PathVariable UUID id,Model model){
+        var video=media.find(id,false);
+        if(video==null||video.listedAt()==null)throw new ResponseStatusException(NOT_FOUND);
+        model.addAttribute("video",video).addAttribute("card",publications.get("/videos/"+id));
+        return "videos";
+    }
+
     @GetMapping("/news")
     String news(Model model) {
         model.addAttribute("news",library.news(Integer.MAX_VALUE));
@@ -87,6 +102,7 @@ public class Pages {
     @GetMapping("/news/{id}")
     String post(@PathVariable long id,Model model) {
         var post=library.post(id,false);
+        model.addAttribute("card",publications.get("/news/"+id));
         model.addAttribute("post",post).addAttribute("attachment",media.find(post.attachment(),false));
         return "news";
     }
@@ -94,6 +110,7 @@ public class Pages {
     @GetMapping("/read/{id}")
     String read(@PathVariable long id, Model model) {
         var chapter = library.chapter(id,false);
+        model.addAttribute("card",publications.get("/read/"+id));
         for (var item : library.items(chapter.bookId(),false)) {
             if (item.position()<chapter.position()) model.addAttribute("prev",item);
             if (item.position()>chapter.position()) {
