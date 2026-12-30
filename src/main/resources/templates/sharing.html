@@ -7,7 +7,7 @@
 <link rel="canonical" th:href="${site + card.path}">
 <meta name="description" th:content="${card.description()}">
 <meta property="og:locale" content="ru_RU">
-<meta property="og:site_name" th:content="${author}">
+<meta property="og:site_name" th:content="${profile.siteName()}">
 <meta property="og:type" th:content="${card.kind == 'Видео' ? 'video.other' : 'article'}">
 <meta property="og:url" th:content="${site + card.path}">
 <meta property="og:title" th:content="${card.headline()}">
@@ -23,7 +23,8 @@
 </th:block>
 </head>
 <body>
-<div th:fragment="links" class="share-links">
+<th:block th:fragment="links">
+<div class="share-links">
 <th:block th:if="${card != null}">
 <button type="button" class="copy-url" th:attr="data-url=${site + card.path}">Скопировать ссылку</button>
 <th:block th:if="${#strings.startsWith(site,'https://')}">
@@ -34,4 +35,13 @@
 <a href="/rss.xml">RSS-лента</a>
 <script src="/share.js" defer></script>
 </div>
+<footer class="author-footer" id="author" th:if="${!profile.bio.isEmpty() or !profile.email.isEmpty() or !socialLinks.isEmpty()}">
+<strong th:text="${author}"></strong>
+<p th:if="${!profile.bio.isEmpty()}" th:text="${profile.bio}"></p>
+<div class="actions">
+<a th:each="link : ${socialLinks}" th:href="${link.url}" th:text="${link.label}" target="_blank" rel="noopener noreferrer"></a>
+<a th:if="${!profile.email.isEmpty()}" th:href="|mailto:${profile.email}|" th:text="${profile.email}"></a>
+</div>
+</footer>
+</th:block>
 </body></html>

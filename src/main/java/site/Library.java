@@ -15,13 +15,23 @@ public class Library {
     public record Item(long id, int position, String title, boolean published,
         LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part) {}
 
-    public record Settings(String author,Long featured) {}
+    public record Settings(String author,Long featured,String title,String bio,String email) {
+        static Settings defaults(String author){return new Settings(author,null,"","","");}
+        public String siteName(){return title.isBlank()?author:title;}
+    }
+    public record SocialLink(String label,String url,boolean visible) {}
+    public record Profile(String author,Long featured,String title,String bio,String email,List<SocialLink> links) {}
     public record Post(long id,String title,String body,String kind,boolean published,
                        LocalDateTime scheduledAt,LocalDateTime publishedAt,int revision,UUID attachment,String teaser) {}
     public record News(String title,String kind,LocalDateTime publishedAt,String url) {}
 
     Optional<Settings> settings() {
-        return db.sql("select author,featured from site_settings").query(Settings.class).optional();
+        return db.sql("select author,featured,title,bio,email from site_settings").query(Settings.class).optional();
+    }
+
+    List<SocialLink> links(boolean admin) {
+        return db.sql("select label,url,visible from social_links where visible or ? order by position")
+            .param(admin).query(SocialLink.class).list();
     }
 
     List<News> news(int limit) {

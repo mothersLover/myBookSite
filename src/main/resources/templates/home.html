@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[[${author}]]</title>
+<title th:text="${profile.siteName()}"></title>
+<meta name="description" th:if="${!profile.bio.isEmpty()}" th:content="${profile.bio}">
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
 
@@ -14,6 +15,7 @@
 <a href="/news">Новости и заметки</a><a href="/videos">Видео</a>
 <a href="#books" th:if="${book}">Книги</a>
 <a href="#cycles" th:if="${!cycles.isEmpty()}">Циклы</a>
+<a href="#author" th:if="${!profile.bio.isEmpty() or !profile.email.isEmpty() or !socialLinks.isEmpty()}">Об авторе</a>
 <a th:unless="${book}" href="/admin">Кабинет автора</a></header>
 <main>
 <section class="hero dark">

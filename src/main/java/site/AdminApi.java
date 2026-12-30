@@ -147,19 +147,50 @@ public class AdminApi {
     }
 
     @GetMapping("/settings")
-    Settings settings(@org.springframework.beans.factory.annotation.Value("${AUTHOR_NAME:Книги автора}") String author) {
-        return library.settings().orElse(new Settings(author,null));
+    Profile settings(@org.springframework.beans.factory.annotation.Value("${AUTHOR_NAME:Книги автора}") String author) {
+        var s=library.settings().orElse(Settings.defaults(author));
+        return new Profile(s.author(),s.featured(),s.title(),s.bio(),s.email(),library.links(true));
     }
 
+    private static String field(String input,int max) {
+        String text=Objects.toString(input,"").strip();
+        if(text.length()>max) throw new ResponseStatusException(BAD_REQUEST,"Слишком длинное значение поля.");
+        return text;
+    }
+
+    @Transactional
     @PostMapping("/settings")
-    boolean saveSettings(@RequestBody Settings s) {
+    boolean saveSettings(@RequestBody Profile s) {
         if (s.author()==null || s.author().isBlank() || s.author().length()>120)
             throw new ResponseStatusException(BAD_REQUEST);
         if (s.featured()!=null) library.book(s.featured());
+        String email=field(s.email(),254);
+        if(!email.isEmpty()&&!email.matches("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}"))
+            throw new ResponseStatusException(BAD_REQUEST,"Проверьте адрес почты.");
         db.sql("""
-            insert into site_settings(author,featured) values (?,?)
-            on conflict(singleton) do update set author=excluded.author,featured=excluded.featured
-            """).params(s.author().strip(),s.featured()).update();
+            insert into site_settings(author,featured,title,bio,email) values (?,?,?,?,?)
+            on conflict(singleton) do update set author=excluded.author,featured=excluded.featured,
+                title=coalesce(?,site_settings.title),bio=coalesce(?,site_settings.bio),email=coalesce(?,site_settings.email)
+            """).params(s.author().strip(),s.featured(),field(s.title(),120),field(s.bio(),1500),email,
+                s.title()==null?null:s.title().strip(),s.bio()==null?null:s.bio().strip(),s.email()==null?null:email).update();
+        if(s.links()==null) return true;
+        if(s.links().size()>20) throw new ResponseStatusException(BAD_REQUEST,"Можно добавить до 20 ссылок.");
+        db.sql("delete from social_links").update();
+        int position=0;
+        for(var link:s.links()){
+            if(link==null) throw new ResponseStatusException(BAD_REQUEST);
+            String label=field(link.label(),60),url=field(link.url(),1024);
+            if(label.isEmpty()) throw new ResponseStatusException(BAD_REQUEST,"Укажите подпись ссылки.");
+            try{
+                var uri=java.net.URI.create(url);
+                if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getRawUserInfo()!=null)
+                    throw new IllegalArgumentException();
+            }catch(IllegalArgumentException ex){
+                throw new ResponseStatusException(BAD_REQUEST,"Проверьте HTTPS-адрес для «"+label+"».");
+            }
+            db.sql("insert into social_links(position,label,url,visible) values (?,?,?,?)")
+                .params(++position,label,url,link.visible()).update();
+        }
         return true;
     }
 

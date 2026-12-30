@@ -152,6 +152,12 @@ header{gap:12px}
 .line[data-mark]::after{content:attr(data-mark);margin-left:auto;font-size:16px;color:#42545b}
 .share-links{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;border-top:1px solid #879195;padding:24px 0;margin-top:30px}
 body:not(.reader) main>.share-links{max-width:1020px;margin:18px auto;padding:24px 5vw}
+.author-footer{border-top:1px solid #879195;padding:26px 0 42px;font:18px/1.5 'Jost Variable',sans-serif}
+body:not(.reader) main>.author-footer{max-width:1020px;margin:auto;padding-inline:5vw}
+.author-footer strong{font-size:24px;font-weight:500}
+.author-footer p{white-space:pre-line;margin:12px 0;max-width:64ch}
+.author-footer .actions{gap:10px 24px;margin-top:12px}
+.author-footer a{min-width:0}
 .video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px;margin:30px auto}
 .video-grid a{display:grid;align-content:start;gap:8px;text-decoration:none}
 .video-grid a:hover strong{text-decoration:underline}

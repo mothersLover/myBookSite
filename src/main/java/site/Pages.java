@@ -23,7 +23,11 @@ public class Pages {
         this.cycles=cycles;
     }
 
-    @ModelAttribute("author") String author(){return publications.author();}
+    @ModelAttribute void profile(Model model){
+        var profile=publications.profile();
+        model.addAttribute("profile",profile).addAttribute("author",profile.author())
+            .addAttribute("socialLinks",library.links(false));
+    }
     @ModelAttribute("site") String site(){return publications.base;}
 
     @GetMapping("/login") String login() { return "login"; }

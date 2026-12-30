@@ -16,6 +16,7 @@ import {Cycles} from './Cycles'
 import {api} from './api'
 import {Media,Picker} from './Media'
 import {SystemPanel} from './SystemPanel'
+import {Settings} from './Settings'
 
 const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Настройки','Система']
 const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
@@ -62,7 +63,7 @@ function Admin(){
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty])
   function go(target){
-    if(target===tab&&['Циклы','Главная','Система'].includes(tab))return
+    if(target===tab&&['Циклы','Главная','Система','Настройки'].includes(tab))return
     if(dirty&&!confirm('Закрыть без сохранения?'))return
     run(async()=>{await load(tab==='Система'?null:book?.id);setTab(target);window.scrollTo(0,0)})
   }
@@ -209,15 +210,8 @@ function Admin(){
       {['epub','pdf'].map(fmt=><div className="row line" key={fmt}><strong>{fmt.toUpperCase()} · {data.formats.includes(fmt)?'Загружен':'Нет файла'}</strong>
         <input aria-label={fmt} type="file" accept={'.'+fmt} onChange={e=>{const f=e.target.files[0];if(f)run(()=>fileAction(fmt,f));e.target.value=''}}/>
         {data.formats.includes(fmt)&&<button onClick={()=>run(()=>fileAction(fmt))}>Удалить</button>}</div>)}
-      </section>}</>:<form className="card" onSubmit={e=>{e.preventDefault();run(async()=>{
-        await api('settings',settings);setDirty(false);setMessage('Настройки сохранены.')
-      })}}>
-        <label>Имя автора<input required maxLength={120} value={settings.author||''} onChange={e=>{setSettings({...settings,author:e.target.value});setDirty(true)}}/></label>
-        <label>Книга на главной<select value={settings.featured||''} onChange={e=>{setSettings({...settings,featured:+e.target.value||null});setDirty(true)}}>
-          <option value="">Последняя добавленная</option>{books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}
-        </select></label><p>Книга появится после выхода первой главы. Время публикаций московское.</p>
-        <button className="primary">Сохранить настройки</button>
-      </form>}
+      </section>}</>:<Settings key={JSON.stringify(settings)} {...{settings,books,dirty,setDirty,run}}
+        notify={setMessage} reload={()=>load(book?.id)}/>}
     </div>
   </fieldset>
 }

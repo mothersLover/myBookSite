@@ -44,7 +44,8 @@ public class Publications {
         this.base=uri.getScheme()+"://"+uri.getRawAuthority();
     }
 
-    String author(){return library.settings().map(Library.Settings::author).orElse(fallback);}
+    Library.Settings profile(){return library.settings().orElse(Library.Settings.defaults(fallback));}
+    String author(){return profile().author();}
 
     List<Entry> latest(){
         return db.sql("""
