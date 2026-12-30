@@ -26,7 +26,10 @@
 <small>Читать можно бесплатно и без регистрации.</small>
 </th:block>
 </div>
-<figure><img src="/square.jpg" alt="Ночная площадь в снегу, в окнах банка горит свет">
+<figure th:if="${cover}" class="bookcover">
+<img th:src="|/media/${cover.id}/display|" th:srcset="|/media/${cover.id}/thumb 480w, /media/${cover.id}/display 1600w|" sizes="(max-width:850px) 100vw, 50vw" th:alt="${cover.description}">
+<figcaption th:text="${cover.attribution()}"></figcaption></figure>
+<figure th:unless="${cover}"><img src="/square.jpg" alt="Ночная площадь в снегу, в окнах банка горит свет">
 <figcaption>Иллюстрация создана с помощью нейросети</figcaption></figure>
 </section>
 <th:block th:if="${book}">
@@ -42,6 +45,9 @@
 <div class="row"><h2>Оглавление</h2>
 <a th:each="fmt : ${formats}" th:href="|/books/${book.id}/download/${fmt}|">Скачать [[${#strings.toUpperCase(fmt)}]]</a></div>
 <a class="line" th:each="c : ${items}" th:href="|/read/${c.id}|"><b th:if="${!c.part.isEmpty()}" th:text="${c.part}"></b>[[${c.position}]]. [[${c.title}]]</a>
+<section th:if="${trailer}">
+<h2 th:text="${trailer.title}"></h2>
+<div th:replace="~{attachment :: media(${trailer})}"></div></section>
 <h2 id="books">Книги</h2>
 <a class="line" th:each="b : ${books}" th:href="|/books/${b.id}|" th:text="${b.title}"></a>
 </section></th:block>

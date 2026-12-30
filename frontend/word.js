@@ -7,7 +7,7 @@ export function clean(html){
     RETURN_DOM:true,
     ALLOWED_TAGS:['p','strong','b','em','i','s','strike','del','u','sub','sup','a','img','br',
       'ol','ul','li','h1','h2','h3','h4','h5','h6','blockquote','hr','span','table','tr','td','th','tbody'],
-    ALLOWED_ATTR:['data-note','alt','title','src','href','id','style','class','start']
+    ALLOWED_ATTR:['data-note','data-line','data-indent','alt','title','src','href','id','style','class','start']
   })
   for(const node of root.querySelectorAll('[style]')){
     const align=node.style.textAlign
@@ -15,7 +15,7 @@ export function clean(html){
     if(['left','center','right','justify'].includes(align))node.style.textAlign=align
   }
   for(const img of root.querySelectorAll('img')){
-    if(!safeImage.test(img.getAttribute('src')||''))img.replaceWith(img.alt||'[Изображение пропущено]')
+    if(!safeImage.test(img.getAttribute('src')||'')&&!/^\/media\/[a-f0-9-]{36}\/display$/.test(img.getAttribute('src')||''))img.replaceWith(img.alt||'[Изображение пропущено]')
   }
   for(const a of root.querySelectorAll('a')){
     if(!/^(https?:|mailto:|#)/i.test(a.getAttribute('href')||''))a.replaceWith(...a.childNodes)
@@ -42,14 +42,19 @@ export async function readWord(file){
     "p[style-name='Цитата'] => blockquote > p:fresh",
     "r[style-name='Emphasis'] => em","r[style-name='Strong'] => strong",
     "r[style-name='Выделение'] => em","r[style-name='Сильное выделение'] => strong"]
-  for(const align of Object.values(alignments))styleMap.push("p[style-name='Book-"+align+"'] => p."+align+":fresh")
+  for(const align of ['left','right','center','justify']){
+    for(const indent of ['auto','yes','no']){
+      styleMap.push("p[style-name='Book-"+align+"-"+indent+"'] => p."+align+".indent-"+indent+":fresh")
+    }
+  }
   let skipped=0
   const result=await mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()},{
     includeEmbeddedStyleMap:false,styleMap,ignoreEmptyParagraphs:false,
     transformDocument:mammoth.transforms.paragraph(p=>{
       const align=alignments[p.alignment]
-      if(align&&!p.numbering&&!/heading|заголовок|quote|цитата/i.test(p.styleName||p.styleId||''))
-        return {...p,styleName:'Book-'+align}
+      const indent=p.indent?.firstLine!=null?(+p.indent.firstLine>0?'yes':'no'):'auto'
+      if((align||indent!=='auto')&&!p.numbering&&!/heading|заголовок|quote|цитата/i.test(p.styleName||p.styleId||''))
+        return {...p,styleName:'Book-'+(align||'left')+'-'+indent}
       return p
     }),
     convertImage:mammoth.images.imgElement(async image=>{
@@ -71,7 +76,10 @@ export async function readWord(file){
     row.replaceWith(p)
   }
   for(const p of root.querySelectorAll('p')){
-    if(['center','right','justify'].includes(p.className))p.style.textAlign=p.className
+    const align=['center','right','justify'].find(a=>p.classList.contains(a))
+    if(align)p.style.textAlign=align
+    if(p.classList.contains('indent-yes'))p.dataset.indent='yes'
+    if(p.classList.contains('indent-no'))p.dataset.indent='no'
     if(/^\*\s*\*\s*\*$/.test(p.textContent.trim())&&!p.querySelector('img'))p.replaceWith(document.createElement('hr'))
   }
   for(const title of root.querySelectorAll('h1,h5,h6')){

@@ -14,7 +14,9 @@ public class AdminApi {
     private final Library library;
     private final org.springframework.jdbc.core.simple.JdbcClient db;
     private final Publication publication;
-    AdminApi(Library library, org.springframework.jdbc.core.simple.JdbcClient db, Publication publication) {
+    private final MediaLibrary media;
+    AdminApi(MediaLibrary media, Library library, org.springframework.jdbc.core.simple.JdbcClient db, Publication publication) {
+        this.media=media;
         this.publication=publication;
         this.library = library;
         this.db = db;
@@ -37,14 +39,16 @@ public class AdminApi {
         if (b.title()==null || b.title().isBlank() || b.title().length()>250 ||
             b.description()==null || b.description().length()>5000 || b.planned()<1 || b.planned()>2000)
             throw new ResponseStatusException(BAD_REQUEST);
+        media.check(b.cover(),"image");
+        media.check(b.trailer(),"video");
         if (b.id()==0)
-            return db.sql("insert into books(title,description,planned) values (?,?,?) returning id")
-                .params(b.title().strip(),b.description(),b.planned()).query(Long.class).single();
+            return db.sql("insert into books(title,description,planned,cover,trailer) values (?,?,?,?,?) returning id")
+                .params(b.title().strip(),b.description(),b.planned(),b.cover(),b.trailer()).query(Long.class).single();
         lockBook(b.id());
         if (library.items(b.id(),true).stream().anyMatch(i -> i.position()>b.planned()))
             throw new ResponseStatusException(CONFLICT);
-        db.sql("update books set title=?,description=?,planned=? where id=?")
-            .params(b.title().strip(),b.description(),b.planned(),b.id()).update();
+        db.sql("update books set title=?,description=?,planned=?,cover=?,trailer=? where id=?")
+            .params(b.title().strip(),b.description(),b.planned(),b.cover(),b.trailer(),b.id()).update();
         return b.id();
     }
 
@@ -64,12 +68,15 @@ public class AdminApi {
         String body=c.rich()?ChapterHtml.sanitize(c.body()):c.body();
         String part=Objects.toString(c.part(),"").strip();
         if (part.length()>150) throw new ResponseStatusException(BAD_REQUEST);
-        if (c.id()==0)
-            return db.sql("""
+        if (c.id()==0){
+            long id=db.sql("""
                 insert into chapters(book_id,position,title,body,published,scheduled_at,published_at,part,rich)
                 values (?,?,?,?,?,?,case when ? then editorial_now() end,?,?) returning id
                 """).params(c.bookId(),c.position(),c.title().strip(),body,c.published(),
                     c.scheduledAt(),c.published(),part,c.rich()).query(Long.class).single();
+            media.bind(id,body,c.rich());
+            return id;
+        }
         int count=db.sql("""
             update chapters set position=?,title=?,body=?,published=?,scheduled_at=?,
                 published_at=case when ? then case when published then published_at else editorial_now() end end,
@@ -77,6 +84,7 @@ public class AdminApi {
             """).params(c.position(),c.title().strip(),body,c.published(),c.scheduledAt(),
                 c.published(),part,c.rich(),c.id(),c.bookId(),c.revision()).update();
         if (count==0) throw Publication.stale();
+        media.bind(c.id(),body,c.rich());
         return c.id();
     }
 
@@ -119,13 +127,14 @@ public class AdminApi {
 
     @GetMapping("/posts")
     List<Post> posts() {
-        return db.sql("select id,title,'' as body,kind,published,scheduled_at,published_at,revision from posts order by id desc")
+        return db.sql("select id,title,'' as body,kind,published,scheduled_at,published_at,revision,attachment from posts order by id desc")
             .query(Post.class).list();
     }
 
     @GetMapping("/posts/{id}")
     Post post(@PathVariable long id) { return library.post(id,true); }
 
+    @Transactional
     @PostMapping("/posts")
     long savePost(@RequestBody Post p) {
         if (p.title()==null || p.title().isBlank() || p.title().length()>250 ||
@@ -133,18 +142,19 @@ public class AdminApi {
             !("Новость".equals(p.kind()) || "Заметка".equals(p.kind())))
             throw new ResponseStatusException(BAD_REQUEST);
         publication.validate(p.published(),p.scheduledAt());
+        media.check(p.attachment(),null);
         if (p.id()==0)
             return db.sql("""
-                insert into posts(title,body,kind,published,scheduled_at,published_at)
-                values (?,?,?,?,?,case when ? then editorial_now() end) returning id
-                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published())
+                insert into posts(title,body,kind,published,scheduled_at,published_at,attachment)
+                values (?,?,?,?,?,case when ? then editorial_now() end,?) returning id
+                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published(),p.attachment())
                 .query(Long.class).single();
         if (db.sql("""
             update posts set title=?,body=?,kind=?,published=?,scheduled_at=?,
                 published_at=case when ? then coalesce(published_at,editorial_now()) end,
-                revision=revision+1 where id=? and revision=?
+                attachment=?,revision=revision+1 where id=? and revision=?
             """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),
-                p.published(),p.id(),p.revision()).update()==0) throw Publication.stale();
+                p.published(),p.attachment(),p.id(),p.revision()).update()==0) throw Publication.stale();
         return p.id();
     }
 

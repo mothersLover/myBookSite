@@ -1,0 +1,7 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="media(asset)" class="attachment">
+<img th:if="${asset.kind == 'image'}" th:src="|/media/${asset.id}/display|"
+ th:srcset="|/media/${asset.id}/thumb 480w, /media/${asset.id}/display 1600w|" sizes="(max-width:740px) 95vw, 700px" th:alt="${asset.description}">
+<video th:if="${asset.kind == 'video'}" controls playsinline preload="none" th:poster="|/media/${asset.id}/display|" th:src="|/media/${asset.id}/stream|" th:aria-label="${asset.description}"></video>
+<a th:if="${asset.kind == 'document'}" th:href="|/media/${asset.id}/original|">Скачать «[[${asset.title}]]» · [[${#strings.toUpperCase(asset.extension)}]]</a>
+<p class="attribution" th:text="${asset.attribution()}"></p>
+</div>

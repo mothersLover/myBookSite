@@ -9,7 +9,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Repository
 public class Library {
-    public record Book(long id, String title, String description, int planned) {}
+    public record Book(long id, String title, String description, int planned, UUID cover, UUID trailer) {}
     public record Chapter(long id, long bookId, int position, String title, String body, boolean published,
         LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part, boolean rich) {}
     public record Item(long id, int position, String title, boolean published,
@@ -17,7 +17,7 @@ public class Library {
 
     public record Settings(String author,Long featured) {}
     public record Post(long id,String title,String body,String kind,boolean published,
-                       LocalDateTime scheduledAt,LocalDateTime publishedAt,int revision) {}
+                       LocalDateTime scheduledAt,LocalDateTime publishedAt,int revision,UUID attachment) {}
     public record News(String title,String kind,LocalDateTime publishedAt,String url) {}
 
     Optional<Settings> settings() {

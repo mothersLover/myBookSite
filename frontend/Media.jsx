@@ -1,0 +1,154 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {createPortal} from 'react-dom'
+import {api} from './api'
+import './media.css'
+
+const kinds={image:'Изображения',video:'Видео',document:'Документы'}
+const accept={image:'.jpg,.jpeg,.png,.webp',video:'.mp4',document:'.pdf,.epub,.docx'}
+const url=(item,variant='thumb')=>'/media/'+item.id+'/'+variant
+const size=n=>n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(1)+' МБ'
+
+function Thumb({item}){
+  return item.kind==='document'?<span className="filetype">{item.extension.toUpperCase()}</span>:
+    <img alt="" loading="lazy" src={url(item)}/>
+}
+
+function Cards({items,select}){
+  return <div className="tiles">{items.map(item=>
+    <button type="button" className="tile" key={item.id} onClick={()=>select(item)}>
+      <Thumb item={item}/>
+      <strong>{item.title}</strong>
+      <span>{item.kind==='video'?'▶ ':''}{item.visible?'Для читателей':'Только я'} · {size(item.bytes)}</span>
+    </button>)}</div>
+}
+
+function Details({initial,close,update,remove}){
+  const [file,setFile]=useState(initial),[used,setUsed]=useState([])
+  const [error,setError]=useState(''),[busy,setBusy]=useState(false)
+  const ref=useRef()
+  const changed=Object.keys(file).some(key=>file[key]!==initial[key])
+  const visual=file.kind!=='document'
+  useEffect(()=>{
+    ref.current.showModal()
+    api('media/'+file.id+'/usage').then(setUsed).catch(e=>setError(e.message))
+  },[])
+  useEffect(()=>{
+    const warn=e=>{if(changed){e.preventDefault();e.returnValue=''}}
+    window.addEventListener('beforeunload',warn)
+    return ()=>window.removeEventListener('beforeunload',warn)
+  },[changed])
+  function exit(){
+    if(!busy&&(!changed||confirm('Закрыть без сохранения изменений?')))close()
+  }
+  async function send(deleting){
+    if(deleting&&!confirm('Удалить «'+file.title+'» и все его копии?'))return
+    setBusy(true);setError('')
+    try{
+      const path='media/'+file.id
+      if(deleting){await api(path,null,'DELETE');remove(file.id)}
+      else update(await api(path,file))
+      close()
+    }catch(e){setError(e.message);setBusy(false)}
+  }
+  const field=(key,label,required=false)=><label>{label}<input required={required} maxLength={key==='title'?250:1000}
+    value={file[key]} onChange={e=>setFile({...file,[key]:e.target.value})}/></label>
+  return createPortal(<dialog className="media-dialog" ref={ref} onCancel={e=>{e.preventDefault();exit()}}>
+    <div className="row"><h2>Сведения о файле</h2><button onClick={exit}>Закрыть</button></div>
+    <div className="metadata">
+      <section>
+        {file.kind==='video'?<video controls poster={url(file,'display')} src={url(file,'stream')}/>:
+          visual?<img alt={file.description} src={url(file,'display')}/>:<Thumb item={file}/>}
+        <p>{file.filename} · {size(file.bytes)}</p>
+        <a href={url(file,'original')} download>Скачать оригинал</a>
+        <h3>Где используется</h3>
+        {used.length?used.map((label,i)=><p key={i}>{label}</p>):<p>Пока нет привязок.</p>}
+      </section>
+      <form onSubmit={e=>{e.preventDefault();send(false)}}>
+        <fieldset disabled={busy}>
+          {field('title','Название',true)}
+          {field('description','Описание',visual&&file.visible)}
+          {field('caption','Подпись')}
+          {visual&&<label className="ai-check"><input type="checkbox" checked={file.ai} onChange={e=>setFile({...file,ai:e.target.checked})}/>Создано с помощью нейросети</label>}
+          {field('credit','Источник и лицензия',visual&&file.visible&&!file.ai)}
+          <label>Кто видит<select value={file.visible?'public':'private'} onChange={e=>setFile({...file,visible:e.target.value==='public'})}>
+            <option value="private">Только я</option><option value="public">Читатели после публикации</option>
+          </select></label>
+          <p>{file.visible?'Доступ откроется вместе с книгой, главой или записью.':'Файл скрыт от читателей во всех публикациях.'}</p>
+          {error&&<p role="alert">{error}</p>}
+          <div className="row"><button className="primary">Сохранить</button>
+            <button type="button" className="remove" onClick={()=>send(true)}>Удалить</button></div>
+        </fieldset>
+      </form>
+    </div>
+  </dialog>,document.body)
+}
+
+export function Media({kind,pick}){
+  const [files,setFiles]=useState([]),[selected,setSelected]=useState(null)
+  const [query,setQuery]=useState(''),[type,setType]=useState(kind||''),[visibility,setVisibility]=useState('')
+  const [status,setStatus]=useState('Загрузка…'),[busy,setBusy]=useState(false)
+  const input=useRef()
+  useEffect(()=>{api('media').then(data=>{setFiles(data);setStatus('')}).catch(e=>setStatus(e.message))},[])
+  function update(asset){setFiles(old=>[asset,...old.filter(a=>a.id!==asset.id)])}
+  async function upload(list){
+    if(!list.length||busy)return
+    setBusy(true)
+    const errors=[]
+    for(const [i,file] of list.entries()){
+      setStatus('Загрузка и обработка · '+(i+1)+' из '+list.length+' · '+file.name)
+      try{
+        if(file.size>104857600)throw Error('Размер превышает 100 МБ.')
+        const form=new FormData()
+        form.append('file',file)
+        const asset=await api('media',form)
+        update(asset)
+        setQuery('');setVisibility('');setType(kind||'')
+        if(list.length===1)setSelected(asset)
+      }catch(e){errors.push(file.name+' — '+e.message)}
+    }
+    setStatus(errors.length?errors.join(' · '):'Загружено файлов — '+list.length+'. Новые файлы видны только вам.')
+    setBusy(false)
+  }
+  const filtered=files.filter(f=>(!type||f.kind===type)&&(!visibility||visibility===(f.visible?'public':'private'))&&
+    [f.title,f.filename,f.description,f.credit,f.caption].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  return <section className="media-library">
+    <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();upload([...e.dataTransfer.files])}}>
+      <div><b>Перетащите файлы сюда</b><p>{kind?accept[kind]:'JPG, PNG, WebP, MP4, PDF, EPUB, DOCX'} · до 100 МБ каждый</p></div>
+      <input type="file" hidden ref={input} multiple accept={accept[kind]||Object.values(accept).join(',')}
+        onChange={e=>{upload([...e.target.files]);e.target.value=''}}/>
+      <button type="button" disabled={busy} className="primary" onClick={()=>input.current.click()}>+ Загрузить файлы</button>
+    </div>
+    {status&&<p role="status">{status}</p>}
+    <div className="filters">
+      <input type="search" aria-label="Поиск файлов" placeholder="Поиск по названию, подписи, источнику" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {!kind&&<select aria-label="Тип файла" value={type} onChange={e=>setType(e.target.value)}>
+        <option value="">Все типы</option>{Object.entries(kinds).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>}
+      <select aria-label="Доступ" value={visibility} onChange={e=>setVisibility(e.target.value)}>
+        <option value="">Любой доступ</option><option value="private">Только я</option><option value="public">Для читателей</option></select>
+    </div>
+    {pick&&<p>Выберите файл для вставки. Личные файлы будут скрыты на сайте.</p>}
+    {filtered.length?<Cards items={filtered} select={pick||setSelected}/>:<p>{files.length?'Нет подходящих файлов.':'Медиатека пока пуста.'}</p>}
+    {selected&&<Details initial={selected} close={()=>setSelected(null)} update={asset=>{update(asset);setStatus('Сведения сохранены.')}}
+      remove={id=>{setFiles(files.filter(f=>f.id!==id));setStatus('Файл удалён.')}}/>}
+  </section>
+}
+
+export function Picker({kind,label,value,choose,inline=false}){
+  const ref=useRef()
+  const [open,setOpen]=useState(false),[selected,setSelected]=useState(null)
+  useEffect(()=>{
+    if(value&&value!==selected?.id)api('media').then(data=>setSelected(data.find(f=>f.id===value))).catch(()=>setSelected(null))
+    if(!value)setSelected(null)
+  },[value])
+  useEffect(()=>{if(open)ref.current.showModal()},[open])
+  return <>
+    <button type="button" onClick={()=>setOpen(true)}>{label}</button>
+    {!inline&&value&&<div className="chosen">
+      {selected&&<><Thumb item={selected}/><span>{selected.title}{!selected.visible?' · Только я':''}</span></>}
+      <button type="button" onClick={()=>choose(null)}>Убрать</button></div>}
+    {open&&createPortal(<dialog className="media-dialog" ref={ref} onCancel={()=>setOpen(false)}>
+      <div className="row"><h2>{label}</h2><button type="button" onClick={()=>setOpen(false)}>Закрыть</button></div>
+      <Media kind={kind} pick={asset=>{setOpen(false);if(!inline)setSelected(asset);choose(asset)}}/>
+    </dialog>,document.body)}
+  </>
+}

@@ -12,7 +12,8 @@ import static site.Library.*;
 @Controller
 public class Pages {
     private final Library library;
-    Pages(Library library) { this.library = library; }
+    private final MediaLibrary media;
+    Pages(Library library,MediaLibrary media) { this.library=library; this.media=media; }
 
     @Value("${AUTHOR_NAME:Книги автора}") String author;
     @ModelAttribute("author") String author() { return library.settings().map(Settings::author).orElse(author); }
@@ -31,6 +32,8 @@ public class Pages {
                 if (id != null) throw new ResponseStatusException(NOT_FOUND);
                 return books.getFirst();
             });
+        model.addAttribute("cover",media.find(book.cover(),false))
+            .addAttribute("trailer",media.find(book.trailer(),false));
         var items = library.items(book.id(), false);
         if (items.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         var windows = new HashMap<Integer,Item>();
@@ -49,7 +52,8 @@ public class Pages {
 
     @GetMapping("/news/{id}")
     String post(@PathVariable long id,Model model) {
-        model.addAttribute("post",library.post(id,false));
+        var post=library.post(id,false);
+        model.addAttribute("post",post).addAttribute("attachment",media.find(post.attachment(),false));
         return "news";
     }
 
@@ -74,6 +78,7 @@ public class Pages {
     private String render(Chapter chapter, Model model, boolean preview) {
         model.addAttribute("preview",preview).addAttribute("chapter",chapter)
             .addAttribute("book",library.book(chapter.bookId()))
+            .addAttribute("illustrated",media.illustrate(chapter,preview))
             .addAttribute("paragraphs",chapter.rich()?List.of():chapter.body().lines().map(String::strip)
                 .filter(s -> !s.isEmpty()).toList());
         return "reader";

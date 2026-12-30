@@ -1,11 +1,56 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {Editor,Node} from '@tiptap/core'
+import {Editor,Node,Extension} from '@tiptap/core'
+import {TextSelection} from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import TextAlign from '@tiptap/extension-text-align'
 import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
+import {Picker} from './Media'
 import {asHtml,clean} from './word'
+
+const ParagraphIndent=Extension.create({
+  name:'paragraphIndent',priority:1100,
+  addGlobalAttributes(){
+    return [{
+      types:['paragraph'],
+      attributes:{indent:{
+        default:null,
+        parseHTML:el=>el.dataset.indent||null,
+        renderHTML:attrs=>attrs.indent?{'data-indent':attrs.indent}:{}
+      }}
+    }]
+  },
+  addKeyboardShortcuts(){
+    const set=indent=>{
+      if(!this.editor.isActive('paragraph')||this.editor.isActive('listItem'))return false
+      this.editor.commands.updateAttributes('paragraph',{indent})
+      return true
+    }
+    return {Tab:()=>set('yes'),'Shift-Tab':()=>set('no')}
+  }
+})
+
+const LineDivider=Node.create({
+  name:'lineDivider',group:'block',atom:true,
+  parseHTML(){return [{tag:'hr[data-line]',priority:100}]},
+  renderHTML(){return ['hr',{'data-line':'true'}]}
+})
+
+function insertLine(editor){
+  editor.chain().focus().command(({tr,state})=>{
+    const divider=state.schema.nodes.lineDivider.create()
+    tr.replaceSelectionWith(divider)
+    let pos=null
+    tr.doc.descendants((node,index)=>{if(node===divider)pos=index+node.nodeSize})
+    if(pos===null)return false
+    const next=tr.doc.resolve(pos).nodeAfter
+    if(!next?.isTextblock)tr.insert(pos,state.schema.nodes.paragraph.create({indent:'no'}))
+    tr.setSelection(TextSelection.create(tr.doc,pos+1))
+    tr.scrollIntoView()
+    return true
+  }).run()
+}
 
 const Footnote=Node.create({
   name:'footnote',group:'inline',inline:true,atom:true,
@@ -62,7 +107,7 @@ export function ChapterEditor({form,change,busy}){
   useEffect(()=>{
     const instance=new Editor({
       element:host.current,content:asHtml(form),
-      extensions:[StarterKit.configure({
+      extensions:[ParagraphIndent,LineDivider,StarterKit.configure({
         heading:{levels:[2,3,4]},code:false,codeBlock:false,
         link:{openOnClick:false,autolink:false,HTMLAttributes:{target:null,rel:null}}
       }),Footnote,Image.configure({allowBase64:true,inline:true}),Superscript,Subscript,
@@ -107,9 +152,13 @@ export function ChapterEditor({form,change,busy}){
       {tools.map(([label,title,cmd,mark])=><button type="button" key={cmd} title={title} aria-label={title}
         className={mark} aria-pressed={mark?editor.isActive(mark):undefined}
         onClick={()=>{editor.chain().focus()[cmd]().run();refresh(n=>n+1)}}>{label}</button>)}
+      <button type="button" title="Красная строка (Tab)" onClick={()=>editor.chain().focus().updateAttributes('paragraph',{indent:'yes'}).run()}>Отступ</button>
+      <button type="button" title="Без отступа (Shift+Tab)" onClick={()=>editor.chain().focus().updateAttributes('paragraph',{indent:'no'}).run()}>Без отступа</button>
+      <button type="button" title="Вставить горизонтальную линию" onClick={()=>insertLine(editor)}>─ Линия</button>
       <button type="button" onClick={()=>note(editor)}>Сноска</button>
       <button type="button" onClick={()=>link(editor)}>Ссылка</button>
-      <button type="button" onClick={()=>image.current.click()}>Картинка</button>
+      <Picker inline kind="image" label="Медиатека" choose={asset=>editor.chain().focus().setImage({src:'/media/'+asset.id+'/display',alt:asset.description}).run()}/>
+      <button type="button" onClick={()=>image.current.click()}>Встроить с компьютера</button>
       <input hidden ref={image} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{addImage(e.target.files[0],editor);e.target.value=''}}/>
       <button type="button" onClick={showPreview}>Предпросмотр</button>
     </div>}

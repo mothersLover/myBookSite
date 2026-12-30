@@ -19,6 +19,7 @@
 <main class="page" th:if="${post}">
 <p>[[${post.kind}]] · [[${#temporals.format(post.publishedAt,'dd.MM.yyyy')}]]</p>
 <h1 th:text="${post.title}"></h1>
+<section th:if="${attachment}"><div th:replace="~{attachment :: media(${attachment})}"></div></section>
 <article style="white-space:pre-line" th:text="${post.body}"></article>
 <a href="/news">Все записи</a>
 </main></body>

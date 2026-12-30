@@ -12,9 +12,9 @@ final class ChapterHtml {
                  "ul","ol","li","a","img","hr","span")
         .addAttributes("a","href").addProtocols("a","href","https","http","mailto")
         .addAttributes("img","src","alt","title")
-        .addAttributes("span","data-note")
+        .addAttributes("span","data-note").addAttributes("hr","data-line")
         .addAttributes("ol","start")
-        .addAttributes("p","style").addAttributes("h2","style")
+        .addAttributes("p","style","data-indent").addAttributes("h2","style")
         .addAttributes("h3","style").addAttributes("h4","style"));
 
     static String sanitize(String html) {
@@ -28,6 +28,7 @@ final class ChapterHtml {
         }
         for (var img:doc.select("img")) {
             String src=img.attr("src");
+            if(src.matches("/media/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/display"))continue;
             if (!(src.startsWith("data:image/png;base64,iVBOR") ||
                   src.startsWith("data:image/jpeg;base64,/9j/") ||
                   src.startsWith("data:image/webp;base64,UklG")) ||
