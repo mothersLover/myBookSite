@@ -1,0 +1,102 @@
+// Run from the repository root with Chrome, Playwright and the test site on 18081.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const baseURL='http://127.0.0.1:18081'
+
+async function test(browser){
+  const admin=await browser.newPage({baseURL})
+  await admin.goto('/admin')
+  await admin.locator('[name=password]').fill(process.env.ADMIN_PASSWORD)
+  await admin.getByText('Войти').click()
+  const token=await admin.locator('meta[name=csrf]').getAttribute('content')
+  async function save(path,data){
+    const res=await admin.request.post('/admin/api/'+path,{headers:{'X-CSRF-TOKEN':token},data})
+    assert.equal(res.status(),200)
+    return res.json()
+  }
+  const book=await save('books',{title:'Снег',description:'',planned:2})
+  const other=await save('books',{title:'Метель',description:'',planned:1})
+  const body=Array.from({length:80},(_,i)=>'Абзац '+i+'. '+'Далеко за рекой в окнах зажглись огни. '.repeat(5)).join('\n')
+  const chapter=(bookId,position)=>save('chapters',{bookId,position,body,title:'Глава '+position,published:true})
+  const first=await chapter(book,1),second=await chapter(book,2),third=await chapter(other,1)
+  await save('settings',{author:'Автор',featured:book})
+  const cycle=await save('cycles',{title:'Зима',description:'',visible:true,volumes:[{bookId:book,announcement:'hidden'}]})
+  const context=await browser.newContext({baseURL})
+  let p=await context.newPage()
+  p.setDefaultTimeout(7500)
+  const read=id=>'/read/'+id
+  const key='reading-place.v1.'+book
+  const fonts=()=>p.evaluate(()=>document.fonts.ready.then(()=>true))
+  const scroll=async i=>{
+    await fonts()
+    await p.locator('article p').nth(i).evaluate(node=>window.scrollBy(0,
+      node.getBoundingClientRect().top-document.querySelector('header').getBoundingClientRect().bottom+12))
+    await p.waitForFunction(([key,i])=>JSON.parse(localStorage.getItem(key))?.block===i,[key,i])
+  }
+  const check=async i=>{
+    await fonts()
+    await p.waitForFunction(i=>{
+      const r=document.querySelectorAll('article p')[i].getBoundingClientRect()
+      const y=document.querySelector('header').getBoundingClientRect().bottom
+      return r.top<=y&&r.bottom>y
+    },i,{timeout:3500})
+  }
+  await p.goto('/')
+  assert(await p.locator('.resume').isHidden())
+  await p.goto(read(first))
+  await scroll(28)
+  await p.close()
+  p=await context.newPage()
+  await p.setViewportSize({width:375,height:800})
+  p.setDefaultTimeout(7500)
+  await p.goto('/')
+  await p.locator('.resume').click()
+  await check(28)
+  await p.reload()
+  await check(28)
+  await p.locator('#more').click()
+  await check(28)
+  await p.locator('#less').click()
+  await check(28)
+  await scroll(40)
+  await p.goto(read(third))
+  await p.goto('/cycles/'+cycle)
+  await p.locator('.resume').click()
+  await check(40)
+  await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight))
+  await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).finished,key)
+  await p.goto('/books/'+book)
+  assert.equal(await p.locator('.resume').getAttribute('href'),baseURL+read(second))
+  await p.locator('.resume').click()
+  assert(p.url().endsWith(read(second)))
+  await scroll(35)
+  await p.goto('/books/'+book)
+  assert.equal(await p.locator('.resume').getAttribute('href'),baseURL+read(second))
+  await p.locator('#read-start').click()
+  await fonts()
+  assert.equal(await p.evaluate(()=>scrollY),0)
+  await scroll(10)
+  await p.goto('/books/'+book)
+  p.once('dialog',d=>d.accept())
+  await p.locator('.forget-place').click()
+  assert(await p.locator('.resume').isHidden())
+  await p.goto('/books/'+other)
+  assert(await p.locator('.resume').isVisible())
+  const unavailable=await (await admin.request.get('/admin/api/chapters/'+third)).json()
+  await save('chapters',{...unavailable,published:false})
+  await p.goto('/books/'+book)
+  assert.equal(await p.locator('[data-library-book="'+other+'"]').count(),0)
+  await admin.goto('/admin/preview/'+first)
+  assert.equal(await admin.evaluate(key=>localStorage.getItem(key),key),null)
+  await admin.goto('/books/'+book)
+  assert(await admin.locator('.resume').isHidden())
+  const blocked=await browser.newPage({baseURL})
+  await blocked.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}))
+  await blocked.goto(read(first))
+  await blocked.locator('#more').click()
+  assert.equal(await blocked.locator('#scale').innerText(),'105%')
+  console.log('PASS reading places')
+}
+chromium.launch({channel:'chrome'}).then(async browser=>{
+  try{await test(browser)}finally{await browser.close()}
+})

@@ -1,7 +1,8 @@
+import {read,write,track} from './places.js'
 const el = id => document.getElementById(id)
 const article = document.querySelector('article')
-let size = Number(localStorage.getItem('fontSize')) || 21
-let night = localStorage.getItem('night') === 'true'
+let size = Number(read('fontSize')) || 21
+let night = read('night') === 'true'
 function apply(){
   size = Math.min(34,Math.max(16,size))
   article.style.fontSize = size+'px'
@@ -10,8 +11,8 @@ function apply(){
   el('more').disabled = size>=34
   document.body.classList.toggle('night',night)
   el('theme').textContent = night ? 'Светлый фон' : 'Затемнение'
-  localStorage.setItem('fontSize',size)
-  localStorage.setItem('night',night)
+  write('fontSize',size)
+  write('night',night)
   progress()
 }
 function progress(){
@@ -20,8 +21,7 @@ function progress(){
   el('progress').textContent=percent
   el('fill').style.width=percent
 }
-el('less').onclick = () => {size--;apply()}
-el('more').onclick = () => {size++;apply()}
+
 el('theme').onclick = () => {night=!night;apply()}
 addEventListener('scroll',progress,{passive:true})
 addEventListener('resize',progress)
@@ -43,3 +43,6 @@ article.querySelectorAll('[data-note]').forEach((note,i)=>{
   }
 })
 article.querySelectorAll('img').forEach(img=>img.addEventListener('load',progress))
+const keepPlace=track(article,progress) || (fn=>fn())
+el('less').onclick=()=>keepPlace(()=>{size--;apply()})
+el('more').onclick=()=>keepPlace(()=>{size++;apply()})

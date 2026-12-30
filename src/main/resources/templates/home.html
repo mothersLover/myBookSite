@@ -22,7 +22,8 @@
 <th:block th:if="${book}">
 <p th:text="${book.description}"></p>
 <div class="actions">
-<a class="primary" th:href="|/read/${first.id}|">Читать сначала</a>
+<a hidden class="primary resume" th:attr="data-book=${book.id}">Продолжить чтение</a>
+<a class="primary" id="read-start" th:href="|/read/${first.id}#start|">Читать сначала</a>
 <a class="secondary" th:if="${last.id != first.id}" th:href="|/read/${last.id}|">Последняя глава · [[${last.title}]]</a>
 </div>
 <small>Читать можно бесплатно и без регистрации.</small>
@@ -62,12 +63,13 @@
 <section class="panel" id="contents">
 <div class="row"><h2>Оглавление</h2>
 <a th:each="fmt : ${formats}" th:href="|/books/${book.id}/download/${fmt}|">Скачать [[${#strings.toUpperCase(fmt)}]]</a></div>
-<a class="line" th:each="c : ${items}" th:href="|/read/${c.id}|"><b th:if="${!c.part.isEmpty()}" th:text="${c.part}"></b>[[${c.position}]]. [[${c.title}]]</a>
+<a class="line" th:each="c : ${items}" th:attr="data-chapter=${c.id},data-position=${c.position}" th:href="|/read/${c.id}|"><b th:if="${!c.part.isEmpty()}" th:text="${c.part}"></b>[[${c.position}]]. [[${c.title}]]</a>
 <section th:if="${trailer}">
 <h2 th:text="${trailer.title}"></h2>
 <div th:replace="~{attachment :: media(${trailer})}"></div></section>
+<button hidden type="button" class="forget-place">Удалить закладку этой книги</button>
 <h2 id="books">Книги</h2>
-<a class="line" th:each="b : ${books}" th:href="|/books/${b.id}|" th:text="${b.title}"></a>
+<a class="line" th:each="b : ${books}" th:attr="data-library-book=${b.id}" th:href="|/books/${b.id}|" th:text="${b.title}"></a>
 </section></th:block>
 <section class="panel" id="cycles" th:if="${!cycles.isEmpty()}">
 <h2>Книжные циклы</h2>
@@ -77,5 +79,5 @@
 <div class="row"><h2>Новости и заметки</h2><a href="/news">Все записи</a></div>
 <a class="line" th:each="n : ${news}" th:href="${n.url}"><b th:text="${n.title}"></b>
 [[${n.kind}]] · [[${#temporals.format(n.publishedAt,'dd.MM.yyyy')}]]</a></section>
-</main><script src="/slides.js"></script></body>
+</main><script src="/slides.js"></script><script type="module" src="/resume.js"></script></body>
 </html>

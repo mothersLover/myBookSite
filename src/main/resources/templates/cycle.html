@@ -34,18 +34,21 @@
 <div>[[${cycle.series.title}]]<br>[[${author}]]</div>
 </div>
 <p class="attribution" th:unless="${cover}">Иллюстрация создана с помощью нейросети</p>
-<a class="primary" th:href="|/read/${first.id}|">Читать сначала</a>
+<a hidden class="primary resume" th:attr="data-book=${volume.id}">Продолжить чтение</a>
+<a class="primary" id="read-start" th:href="|/read/${first.id}#start|">Читать сначала</a>
 <div class="downloads"><a class="secondary" th:each="fmt : ${formats}" th:href="|/books/${volume.id}/download/${fmt}|">Скачать [[${#strings.toUpperCase(fmt)}]]</a></div>
 </div>
 <div>
 <h2><a th:href="|/books/${volume.id}|" th:text="${volume.title}"></a></h2>
 <p th:text="${volume.description}"></p>
 <h3>Оглавление</h3>
+<button hidden type="button" class="forget-place">Удалить закладку этой книги</button>
+
 <th:block th:each="c,i : ${items}">
 <h4 th:if="${!c.part.isEmpty() and (i.first or c.part!=items[i.index - 1].part)}" th:text="${c.part}"></h4>
-<a class="line" th:href="|/read/${c.id}|">[[${c.position}]]. [[${c.title}]]</a>
+<a class="line" th:attr="data-chapter=${c.id},data-position=${c.position}" th:href="|/read/${c.id}|">[[${c.position}]]. [[${c.title}]]</a>
 </th:block>
 </div>
 </section>
-</main></body>
+</main><script type="module" src="/resume.js"></script></body>
 </html>

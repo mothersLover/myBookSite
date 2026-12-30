@@ -144,3 +144,9 @@ header{gap:12px}
 .reader header{font-size:14px;gap:4px}
 .reader .type-size button{min-width:32px}
 }
+.resume{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.35}
+.resume[hidden]{display:none}
+.resume small{font-size:15px;font-weight:400;color:#353023}
+.forget-place{font-size:16px;text-decoration:underline;text-underline-offset:4px;padding:8px 0;border:none}
+.line[data-mark]{border-left:4px solid #e8ad22;padding-left:14px}
+.line[data-mark]::after{content:attr(data-mark);margin-left:auto;font-size:16px;color:#42545b}
