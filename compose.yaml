@@ -26,9 +26,11 @@ services:
       AUTHOR_NAME: ${AUTHOR_NAME:-Книги автора}
     volumes:
       - downloads:/files
+      - backups:/backups
     depends_on:
       db:
         condition: service_healthy
 volumes:
   postgres:
   downloads:
+  backups:

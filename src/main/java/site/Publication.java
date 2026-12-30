@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.*;
 
@@ -13,11 +14,23 @@ import static org.springframework.http.HttpStatus.*;
 @EnableScheduling
 public class Publication {
     private final JdbcClient db;
-    Publication(JdbcClient db) { this.db=db; }
+    private final Maintenance maintenance;
+    private final TransactionTemplate tx;
+    Publication(JdbcClient db,Maintenance maintenance,TransactionTemplate tx) {
+        this.db=db;
+        this.maintenance=maintenance;
+        this.tx=tx;
+    }
 
     @Scheduled(fixedDelay = 10000)
-    @Transactional
     public void release() {
+        var lock=maintenance.traffic.readLock();
+        if(!lock.tryLock()) return;
+        try { tx.executeWithoutResult(status -> publishDue()); }
+        finally { lock.unlock(); }
+    }
+
+    private void publishDue() {
         db.sql("""
             update chapters set published=true, published_at=scheduled_at,
                 scheduled_at=null, revision=revision+1

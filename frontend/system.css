@@ -1,0 +1,11 @@
+.system .disk progress{display:block;width:100%;height:18px;margin:12px 0;accent-color:#28675a}
+.system .low progress{accent-color:#ae4125}
+.system .low p,.system [role=status]{color:#8e321e;font-weight:500}
+.system .card strong{font-size:24px;font-weight:500}
+.system .card .backup{border-top:1px solid #ccd3d0;padding:16px 0}
+.system .card .backup:last-child{padding-bottom:0}
+.system .check{display:flex;align-items:center;gap:10px}
+.system .actions{align-items:flex-end;margin-bottom:16px}
+.system .actions label{margin:0}
+.system .actions input[type=number]{width:8em}
+@media(max-width:760px){.system .backup>div{width:100%}}

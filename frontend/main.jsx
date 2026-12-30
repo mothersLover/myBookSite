@@ -15,8 +15,9 @@ import {Homepage} from './Homepage'
 import {Cycles} from './Cycles'
 import {api} from './api'
 import {Media,Picker} from './Media'
+import {SystemPanel} from './SystemPanel'
 
-const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Настройки']
+const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Настройки','Система']
 const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
 
 function Admin(){
@@ -44,7 +45,7 @@ function Admin(){
   }
   useEffect(()=>{run(()=>load())},[])
   useEffect(()=>{
-    if(form||batch||busy||dirty)return
+    if(form||batch||busy||dirty||tab==='Система')return
     let active=true
     const timer=setInterval(async()=>{
       try{
@@ -54,16 +55,16 @@ function Admin(){
       }catch(e){if(active)setMessage(e.message)}
     },15000)
     return ()=>{active=false;clearInterval(timer)}
-  },[book?.id,form,batch,busy,dirty])
+  },[book?.id,form,batch,busy,dirty,tab])
   useEffect(()=>{
     function warn(e){if(dirty){e.preventDefault();e.returnValue=''}}
     window.addEventListener('beforeunload',warn)
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty])
   function go(target){
-    if(target===tab&&['Циклы','Главная'].includes(tab))return
+    if(target===tab&&['Циклы','Главная','Система'].includes(tab))return
     if(dirty&&!confirm('Закрыть без сохранения?'))return
-    run(async()=>{await load(book?.id);setTab(target);window.scrollTo(0,0)})
+    run(async()=>{await load(tab==='Система'?null:book?.id);setTab(target);window.scrollTo(0,0)})
   }
   function change(patch){setForm(current=>({...current,...patch}));setDirty(true)}
   function edit(value){
@@ -178,6 +179,7 @@ function Admin(){
         {(isChapter||isPost)&&<Release form={form} change={change} items={isPost?[]:items}/>}
       </form>:needsBook&&!book&&tab!=='Файлы'?<section className="card lead"><h2>Начните с первой книги</h2>
         <p>Задайте название и количество глав, затем добавьте текст или загрузите DOCX.</p>{create}</section>:
+      tab==='Система'?<SystemPanel {...{dirty,setDirty}}/>:
       tab==='Сводка'?<Dashboard {...{book,items,open,go,add}}/>:
       tab==='Главная'?<Homepage {...{books,settings,dirty,setDirty,run}} notify={setMessage} reload={()=>load(book?.id)}/>:
       tab==='Циклы'?<Cycles {...{cycles,books,run,dirty,setDirty}} notify={setMessage}

@@ -14,7 +14,7 @@ COPY --from=ui /ui/dist/ src/main/resources/static/
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package
 
 FROM eclipse-temurin:21-jre-alpine
-RUN apk add --no-cache ffmpeg font-dejavu fontconfig && mkdir /files && chown 10001:10001 /files
+RUN apk add --no-cache ffmpeg font-dejavu fontconfig postgresql17-client && mkdir /files /backups && chown 10001:10001 /files /backups
 USER 10001:10001
 COPY --from=build /build/target/books-1.0.jar /app.jar
 ENTRYPOINT ["java","-jar","/app.jar"]
