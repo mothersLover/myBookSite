@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {"build": "esbuild main.jsx --bundle --minify --outfile=dist/admin.js --loader:.woff2=file --loader:.woff=file"},
+  "dependencies": {
+    "react": "^19.2.0", "react-dom": "^19.2.0", "mammoth": "^1.11.0",
+    "@fontsource-variable/jost": "^5.2.0", "@fontsource-variable/literata": "^5.2.0",
+    "esbuild": "^0.25.0"
+  }
+}

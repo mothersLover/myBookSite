@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[${chapter.title}]] · [[${book.title}]]</title>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+
+</head>
+<body class="reader">
+<header>
+<a th:href="${preview ? '/admin' : '/books/'+book.id+'#contents'}" th:text="${preview ? 'Предпросмотр' : 'Оглавление'}"></a>
+<span id="progress">0%</span>
+<button id="less" aria-label="Уменьшить шрифт">А−</button>
+<button id="more" aria-label="Увеличить шрифт">А+</button>
+<button id="theme">Затемнение</button></header>
+<main class="page">
+<p>[[${book.title}]] · Глава [[${chapter.position}]]</p>
+<h1 th:text="${chapter.title}"></h1>
+<article><p th:each="p : ${paragraphs}" th:classappend="${p == '***' ? 'break' : ''}" th:text="${p}"></p></article>
+<nav class="line" th:unless="${preview}">
+<a th:if="${next}" th:href="|/read/${next.id}|">Следующая глава · [[${next.title}]] →</a>
+<p th:unless="${next}">Это последняя опубликованная глава.</p>
+<a th:if="${prev}" th:href="|/read/${prev.id}|">← [[${prev.title}]]</a>
+<a th:href="|/books/${book.id}#contents|">Оглавление</a>
+</nav></main>
+<script src="/reader.js"></script>
+</body>
+</html>

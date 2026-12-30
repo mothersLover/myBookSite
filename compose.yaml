@@ -1,0 +1,33 @@
+name: mybooksite
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: books
+      POSTGRES_USER: books
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U books -d books"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/books
+      SPRING_DATASOURCE_USERNAME: books
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      AUTHOR_NAME: ${AUTHOR_NAME:-Книги автора}
+    volumes:
+      - downloads:/files
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres:
+  downloads:

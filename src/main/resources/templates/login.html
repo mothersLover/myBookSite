@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход для автора</title>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+
+</head>
+<body class="login">
+<form class="panel" th:action="@{/login}" method="post">
+<h1>Кабинет автора</h1>
+<p th:if="${param.error}">Проверьте логин и пароль.</p>
+<label>Логин<input name="username" value="admin" required autocomplete="username"></label>
+<label>Пароль<input type="password" name="password" autofocus required autocomplete="current-password"></label>
+<button class="primary">Войти</button>
+</form></body>
+</html>

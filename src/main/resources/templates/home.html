@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[${author}]]</title>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+
+</head>
+<body>
+<header><a class="brand" href="/" th:text="${author}"></a>
+<a href="#books" th:if="${book}">Книги</a>
+<a th:unless="${book}" href="/admin">Кабинет автора</a></header>
+<main>
+<section class="hero dark">
+<div class="intro">
+<h1 th:text="${book != null ? book.title : 'Первая книга готовится к выходу'}"></h1>
+<th:block th:if="${book}">
+<p th:text="${book.description}"></p>
+<div class="actions">
+<a class="primary" th:href="|/read/${first.id}|">Читать сначала</a>
+<a class="secondary" th:if="${last.id != first.id}" th:href="|/read/${last.id}|">Последняя глава · [[${last.title}]]</a>
+</div>
+<small>Читать можно бесплатно и без регистрации.</small>
+</th:block>
+</div>
+<figure><img src="/square.jpg" alt="Ночная площадь в снегу, в окнах банка горит свет">
+<figcaption>Иллюстрация создана с помощью нейросети</figcaption></figure>
+</section>
+<th:block th:if="${book}">
+<section class="dark shelf">
+<div class="row"><h2>Каждое окно — глава. Горят [[${items.size()}]] из [[${book.planned}]]</h2>
+<a href="#contents">Все главы списком</a></div>
+<div class="windows">
+<th:block th:each="n : ${#numbers.sequence(1,book.planned)}" th:with="item=${windows.get(n)}">
+<a th:if="${item}" class="window lit" th:href="|/read/${item.id}|" th:title="${item.title}" th:aria-label="|${n}. ${item.title}|"></a>
+<span th:unless="${item}" class="window" aria-hidden="true"></span>
+</th:block></div></section>
+<section class="panel" id="contents">
+<div class="row"><h2>Оглавление</h2>
+<a th:each="fmt : ${formats}" th:href="|/books/${book.id}/download/${fmt}|">Скачать [[${#strings.toUpperCase(fmt)}]]</a></div>
+<a class="line" th:each="c : ${items}" th:href="|/read/${c.id}|">[[${c.position}]]. [[${c.title}]]</a>
+<h2 id="books">Книги</h2>
+<a class="line" th:each="b : ${books}" th:href="|/books/${b.id}|" th:text="${b.title}"></a>
+</section></th:block>
+</main></body>
+</html>

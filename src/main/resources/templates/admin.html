@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кабинет автора</title>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+<meta name="csrf" th:content="${_csrf.token}">
+</head>
+<body>
+<header><b>Кабинет автора</b><a href="/" target="_blank">Открыть сайт</a>
+<form th:action="@{/logout}" method="post"><button>Выйти</button></form></header>
+<main id="root" class="panel"></main>
+<script src="/admin.js"></script>
+</body>
+</html>
