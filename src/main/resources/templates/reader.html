@@ -11,10 +11,12 @@
 <body class="reader">
 <header>
 <a th:href="${preview ? '/admin' : '/books/'+book.id+'#contents'}" th:text="${preview ? 'Предпросмотр' : 'Оглавление'}"></a>
-<span id="progress">0%</span>
+<span class="reading-progress">Прочитано <span id="progress">0%</span></span>
+<div class="type-size" role="group" aria-label="Размер шрифта">
 <button id="less" aria-label="Уменьшить шрифт">А−</button>
-<button id="more" aria-label="Увеличить шрифт">А+</button>
-<button id="theme">Затемнение</button></header>
+<output id="scale" aria-label="Размер шрифта">100%</output>
+<button id="more" aria-label="Увеличить шрифт">А+</button></div>
+<button id="theme">Затемнение</button><div class="read-track" aria-hidden="true"><div id="fill"></div></div></header>
 <main class="page">
 <p>[[${book.title}]] · Глава [[${chapter.position}]]</p>
 <h1 th:text="${chapter.title}"></h1>
@@ -22,7 +24,9 @@
 <article th:unless="${chapter.rich}"><p th:each="p : ${paragraphs}" th:classappend="${p == '***' ? 'break' : ''}" th:text="${p}"></p></article>
 <nav class="line" th:unless="${preview}">
 <a th:if="${next}" th:href="|/read/${next.id}|">Следующая глава · [[${next.title}]] →</a>
-<p th:unless="${next}">Это последняя опубликованная глава.</p>
+<a th:if="${following}" th:href="|/books/${following.bookId}|">Следующая книга · [[${following.title}]] →</a>
+<a th:if="${series}" th:href="|/cycles/${series.id}?book=${book.id}|">Цикл «[[${series.title}]]»</a>
+<p th:if="${next == null and following == null}">Это последняя опубликованная глава.</p>
 <a th:if="${prev}" th:href="|/read/${prev.id}|">← [[${prev.title}]]</a>
 <a th:href="|/books/${book.id}#contents|">Оглавление</a>
 </nav></main>

@@ -22,7 +22,7 @@ function Cards({items,select}){
     </button>)}</div>
 }
 
-function Details({initial,close,update,remove}){
+export function Details({initial,close,update,remove}){
   const [file,setFile]=useState(initial),[used,setUsed]=useState([])
   const [error,setError]=useState(''),[busy,setBusy]=useState(false)
   const ref=useRef()
@@ -76,7 +76,7 @@ function Details({initial,close,update,remove}){
           <p>{file.visible?'Доступ откроется вместе с книгой, главой или записью.':'Файл скрыт от читателей во всех публикациях.'}</p>
           {error&&<p role="alert">{error}</p>}
           <div className="row"><button className="primary">Сохранить</button>
-            <button type="button" className="remove" onClick={()=>send(true)}>Удалить</button></div>
+            {remove&&<button type="button" className="remove" onClick={()=>send(true)}>Удалить</button>}</div>
         </fieldset>
       </form>
     </div>

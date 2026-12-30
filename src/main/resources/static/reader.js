@@ -5,6 +5,9 @@ let night = localStorage.getItem('night') === 'true'
 function apply(){
   size = Math.min(34,Math.max(16,size))
   article.style.fontSize = size+'px'
+  el('scale').textContent = Math.round(size/21*100)+'%'
+  el('less').disabled = size<=16
+  el('more').disabled = size>=34
   document.body.classList.toggle('night',night)
   el('theme').textContent = night ? 'Светлый фон' : 'Затемнение'
   localStorage.setItem('fontSize',size)
@@ -13,7 +16,9 @@ function apply(){
 }
 function progress(){
   const height = document.documentElement.scrollHeight-innerHeight
-  el('progress').textContent = (height>0 ? Math.min(100,Math.max(0,Math.round(scrollY/height*100))) : 100)+'%'
+  const percent=(height>0 ? Math.min(100,Math.max(0,Math.round(scrollY/height*100))) : 100)+'%'
+  el('progress').textContent=percent
+  el('fill').style.width=percent
 }
 el('less').onclick = () => {size--;apply()}
 el('more').onclick = () => {size++;apply()}

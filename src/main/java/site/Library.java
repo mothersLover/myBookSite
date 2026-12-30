@@ -9,7 +9,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Repository
 public class Library {
-    public record Book(long id, String title, String description, int planned, UUID cover, UUID trailer) {}
+    public record Book(long id, String title, String description, int planned, UUID cover, UUID trailer, int released) {}
     public record Chapter(long id, long bookId, int position, String title, String body, boolean published,
         LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part, boolean rich) {}
     public record Item(long id, int position, String title, boolean published,
@@ -39,14 +39,14 @@ public class Library {
 
     List<Book> books(boolean admin) {
         return db.sql("""
-            select * from books b where ? or exists
+            select b.*, (select count(*)::int from chapters where book_id=b.id and published) as released from books b where ? or exists
             (select 1 from chapters where book_id=b.id and published)
             order by id desc
             """).param(admin).query(Book.class).list();
     }
 
     Book book(long id) {
-        return db.sql("select * from books where id=?").param(id).query(Book.class)
+        return db.sql("select b.*, (select count(*)::int from chapters where book_id=b.id and published) as released from books b where id=?").param(id).query(Book.class)
             .optional().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 

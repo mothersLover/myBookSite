@@ -12,10 +12,12 @@
 <header><a class="brand" href="/" th:text="${author}"></a>
 <a href="/news">Новости и заметки</a>
 <a href="#books" th:if="${book}">Книги</a>
+<a href="#cycles" th:if="${!cycles.isEmpty()}">Циклы</a>
 <a th:unless="${book}" href="/admin">Кабинет автора</a></header>
 <main>
 <section class="hero dark">
 <div class="intro">
+<a class="cycle-link" th:if="${cycle}" th:href="|/cycles/${cycle.series.id}?book=${book.id}|">Цикл «[[${cycle.series.title}]]» →</a>
 <h1 th:text="${book != null ? book.title : 'Первая книга готовится к выходу'}"></h1>
 <th:block th:if="${book}">
 <p th:text="${book.description}"></p>
@@ -26,11 +28,27 @@
 <small>Читать можно бесплатно и без регистрации.</small>
 </th:block>
 </div>
+<section class="slideshow" aria-label="Иллюстрации книги" aria-roledescription="Карусель"
+ th:if="${slides != null and !slides.isEmpty()}" th:attr="data-seconds=${seconds}" tabindex="0">
+<figure th:each="slide,i : ${slides}" th:hidden="${!i.first}">
+<img th:src="|/media/${slide.id}/display|" th:alt="${slide.description}" th:loading="${i.first?'eager':'lazy'}"
+ th:srcset="|/media/${slide.id}/thumb 480w, /media/${slide.id}/display 1600w|" sizes="(max-width:850px) 100vw, 50vw">
+<figcaption th:if="${!slide.attribution().isEmpty()}" th:text="${slide.attribution()}"></figcaption>
+</figure>
+<div class="slide-controls" th:if="${slides.size()>1}" hidden>
+<button type="button" aria-label="Предыдущая картинка" data-back>←</button>
+<span>1 / [[${slides.size()}]]</span>
+<button type="button" aria-label="Следующая картинка" data-forward>→</button>
+<button type="button" data-play th:if="${seconds>0}">Пауза</button>
+</div>
+</section>
+<th:block th:if="${slides == null or slides.isEmpty()}">
 <figure th:if="${cover}" class="bookcover">
 <img th:src="|/media/${cover.id}/display|" th:srcset="|/media/${cover.id}/thumb 480w, /media/${cover.id}/display 1600w|" sizes="(max-width:850px) 100vw, 50vw" th:alt="${cover.description}">
 <figcaption th:text="${cover.attribution()}"></figcaption></figure>
 <figure th:unless="${cover}"><img src="/square.jpg" alt="Ночная площадь в снегу, в окнах банка горит свет">
 <figcaption>Иллюстрация создана с помощью нейросети</figcaption></figure>
+</th:block>
 </section>
 <th:block th:if="${book}">
 <section class="dark shelf">
@@ -51,9 +69,13 @@
 <h2 id="books">Книги</h2>
 <a class="line" th:each="b : ${books}" th:href="|/books/${b.id}|" th:text="${b.title}"></a>
 </section></th:block>
+<section class="panel" id="cycles" th:if="${!cycles.isEmpty()}">
+<h2>Книжные циклы</h2>
+<a class="line" th:each="c : ${cycles}" th:href="|/cycles/${c.series.id}|"><b th:text="${c.series.title}"></b> →</a>
+</section>
 <section class="panel" th:if="${!news.isEmpty()}">
 <div class="row"><h2>Новости и заметки</h2><a href="/news">Все записи</a></div>
 <a class="line" th:each="n : ${news}" th:href="${n.url}"><b th:text="${n.title}"></b>
 [[${n.kind}]] · [[${#temporals.format(n.publishedAt,'dd.MM.yyyy')}]]</a></section>
-</main></body>
+</main><script src="/slides.js"></script></body>
 </html>

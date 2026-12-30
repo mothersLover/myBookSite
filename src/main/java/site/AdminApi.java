@@ -15,11 +15,43 @@ public class AdminApi {
     private final org.springframework.jdbc.core.simple.JdbcClient db;
     private final Publication publication;
     private final MediaLibrary media;
-    AdminApi(MediaLibrary media, Library library, org.springframework.jdbc.core.simple.JdbcClient db, Publication publication) {
+    private final Cycles cycles;
+    private final Galleries galleries;
+    AdminApi(Galleries galleries,Cycles cycles, MediaLibrary media, Library library, org.springframework.jdbc.core.simple.JdbcClient db, Publication publication) {
+        this.galleries=galleries;
+        this.cycles=cycles;
         this.media=media;
         this.publication=publication;
         this.library = library;
         this.db = db;
+    }
+
+    @GetMapping("/galleries")
+    List<Galleries.Album> galleries(){return galleries.list();}
+
+    @Transactional
+    @PostMapping("/galleries")
+    boolean saveGalleries(@RequestBody Galleries.Changes changes,
+            @org.springframework.beans.factory.annotation.Value("${AUTHOR_NAME:Книги автора}") String author){
+        if(changes.albums()==null)throw new ResponseStatusException(BAD_REQUEST);
+        for(var album:changes.albums())galleries.save(album);
+        if(changes.featured()!=null)library.book(changes.featured());
+        db.sql("""
+            insert into site_settings(author,featured) values (?,?)
+            on conflict(singleton) do update set featured=excluded.featured
+            """).params(author,changes.featured()).update();
+        return true;
+    }
+
+    @GetMapping("/cycles")
+    List<Cycles.CycleView> cycles(){ return cycles.list(true); }
+
+    @PostMapping("/cycles")
+    long saveCycle(@RequestBody Cycles.Edit edit){ return cycles.save(edit); }
+
+    @DeleteMapping("/cycles/{id}")
+    boolean deleteCycle(@PathVariable long id,@RequestParam int revision){
+        return cycles.delete(id,revision);
     }
 
     @GetMapping("/books")

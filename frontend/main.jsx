@@ -11,13 +11,16 @@ import {Batch,Release} from './Schedule'
 import {Dashboard,Listing} from './Library'
 import './cabinet.css'
 
+import {Homepage} from './Homepage'
+import {Cycles} from './Cycles'
 import {api} from './api'
 import {Media,Picker} from './Media'
 
-const tabs=['Сводка','Книги','Главы','Новости и заметки','Файлы','Настройки']
+const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Файлы','Настройки']
 const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
 
 function Admin(){
+  const [cycles,setCycles]=useState([])
   const [books,setBooks]=useState([]), [data,setData]=useState(null)
   const [posts,setPosts]=useState([]),[settings,setSettings]=useState({})
   const [tab,setTab]=useState(tabs[0]),[batch,setBatch]=useState(false)
@@ -33,10 +36,10 @@ function Admin(){
     try{await fn()}catch(e){setMessage(e.message)}finally{setBusy(false)}
   }
   async function load(id){
-    const [list,news,options]=await Promise.all([api('books'),api('posts'),api('settings')])
+    const [list,news,options,catalog]=await Promise.all([api('books'),api('posts'),api('settings'),api('cycles')])
     const selected=id||list[0]?.id
     const details=selected?await api('books/'+selected):null
-    setBooks(list);setPosts(news);setSettings(options);setData(details)
+    setCycles(catalog);setBooks(list);setPosts(news);setSettings(options);setData(details)
     setForm(null);setDirty(false);setBatch(false)
   }
   useEffect(()=>{run(()=>load())},[])
@@ -58,6 +61,7 @@ function Admin(){
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty])
   function go(target){
+    if(target===tab&&['Циклы','Главная'].includes(tab))return
     if(dirty&&!confirm('Закрыть без сохранения?'))return
     run(async()=>{await load(book?.id);setTab(target);window.scrollTo(0,0)})
   }
@@ -67,7 +71,7 @@ function Admin(){
   }
   function open(item){
     run(async()=>{
-      const post=tab===tabs[3]
+      const post=tab==='Новости и заметки'
       const path=(post?'posts/':'chapters/')+item.id
       const value=await api(path)
       edit({...value,mode:value.published?'now':value.scheduledAt?'schedule':'draft',
@@ -86,7 +90,7 @@ function Admin(){
       const {mode,wasScheduled,...values}=form
       await api(isChapter?'chapters':'posts',{...values,published,scheduledAt:mode==='schedule'?form.scheduledAt:null})
       await load(book?.id)
-      setTab(isChapter?'Главы':tabs[3])
+      setTab(isChapter?'Главы':'Новости и заметки')
       setMessage(published?'Опубликовано.':mode==='schedule'?'Время выпуска сохранено.':'Черновик сохранён.')
       window.scrollTo(0,0)
     })
@@ -175,8 +179,14 @@ function Admin(){
       </form>:needsBook&&!book&&tab!=='Файлы'?<section className="card lead"><h2>Начните с первой книги</h2>
         <p>Задайте название и количество глав, затем добавьте текст или загрузите DOCX.</p>{create}</section>:
       tab==='Сводка'?<Dashboard {...{book,items,open,go,add}}/>:
+      tab==='Главная'?<Homepage {...{books,settings,dirty,setDirty,run}} notify={setMessage} reload={()=>load(book?.id)}/>:
+      tab==='Циклы'?<Cycles {...{cycles,books,run,dirty,setDirty}} notify={setMessage}
+          reload={()=>load(book?.id)} chapters={id=>run(async()=>{await load(id);setTab('Главы')})}/>:
       tab==='Книги'?<>{create}{books.map(b=><section className="card" key={b.id}>
-        <h2>{b.title}</h2><p>{b.description}</p><div className="actions">
+        <h2>{b.title}</h2>
+        {cycles.filter(c=>c.volumes.some(v=>v.bookId===b.id)).map(c=><button className="link" key={c.series.id} onClick={()=>go('Циклы')}>
+          {c.series.title} · Книга {c.volumes.find(v=>v.bookId===b.id).position}</button>)}
+        <p>{b.description}</p><div className="actions">
           <button onClick={()=>edit(b)}>Изменить книгу</button>
           <button onClick={()=>run(async()=>{await load(b.id);setTab('Главы')})}>Главы →</button></div>
       </section>)}</>:
@@ -186,7 +196,7 @@ function Admin(){
         <div className="actions">{add||<button onClick={()=>edit(book)}>Изменить количество глав</button>}
         {items.some(c=>!c.published&&!c.scheduledAt)&&<button onClick={()=>{setMessage('');setBatch(true)}}>Расставить даты подряд</button>}</div>
         <Listing key={book.id} {...{items,open}}/></>:
-      tab===tabs[3]?<><button className="primary" onClick={()=>edit({...blank,kind:'Новость'})}>+ Новая запись</button>
+      tab==='Новости и заметки'?<><button className="primary" onClick={()=>edit({...blank,kind:'Новость'})}>+ Новая запись</button>
         <p>Анонсы вышедших глав появляются в <a href="/news" target="_blank">ленте сайта</a> автоматически.</p>
         <Listing items={posts} open={open} posts/></>:
       tab==='Файлы'?<><Media/>{book&&<section className="card">

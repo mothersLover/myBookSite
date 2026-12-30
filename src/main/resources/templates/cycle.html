@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[${cycle.series.title}]] · [[${author}]]</title>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+
+</head>
+<body>
+<header><a class="brand" href="/" th:text="${author}"></a>
+<a href="/#books">Книги</a><a href="/#cycles">Циклы</a><a href="/news">Новости и заметки</a></header>
+<main class="cycle-page">
+<section class="cycle-head">
+<div><h1 th:text="${cycle.series.title}"></h1>
+<p th:text="${cycle.series.description}"></p></div>
+<ol>
+<li th:each="v : ${cycle.volumes}" th:classappend="${volume!=null and volume.id==v.bookId ? 'current' : ''}">
+<a th:if="${v.released>0}" th:href="|/cycles/${cycle.series.id}?book=${v.bookId}#volume|">Книга [[${v.position}]]. [[${v.title}]]</a>
+<span th:unless="${v.released>0}">Книга [[${v.position}]]. [[${v.title}]]</span>
+<div th:text="${v.status()}"></div></li>
+</ol>
+</section>
+<section id="volume" th:if="${volume}">
+<div class="volume-cover">
+<th:block th:if="${cover}">
+<img th:src="|/media/${cover.id}/display|" th:alt="${cover.description}">
+<p class="attribution" th:text="${cover.attribution()}"></p>
+</th:block>
+<div class="placeholder-cover" th:unless="${cover}">
+<strong th:text="${volume.title}"></strong>
+<img src="/square.jpg" alt="Ночная площадь в снегу">
+<div>[[${cycle.series.title}]]<br>[[${author}]]</div>
+</div>
+<p class="attribution" th:unless="${cover}">Иллюстрация создана с помощью нейросети</p>
+<a class="primary" th:href="|/read/${first.id}|">Читать сначала</a>
+<div class="downloads"><a class="secondary" th:each="fmt : ${formats}" th:href="|/books/${volume.id}/download/${fmt}|">Скачать [[${#strings.toUpperCase(fmt)}]]</a></div>
+</div>
+<div>
+<h2><a th:href="|/books/${volume.id}|" th:text="${volume.title}"></a></h2>
+<p th:text="${volume.description}"></p>
+<h3>Оглавление</h3>
+<th:block th:each="c,i : ${items}">
+<h4 th:if="${!c.part.isEmpty() and (i.first or c.part!=items[i.index - 1].part)}" th:text="${c.part}"></h4>
+<a class="line" th:href="|/read/${c.id}|">[[${c.position}]]. [[${c.title}]]</a>
+</th:block>
+</div>
+</section>
+</main></body>
+</html>

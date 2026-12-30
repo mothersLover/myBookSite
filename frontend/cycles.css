@@ -1,0 +1,18 @@
+.cycles .volume-row,.cycles .visibility,.cycles .new-volume{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cycles .volume-row,.cycles .volume-edit{border-top:1px solid #bec6c7;padding:14px 0}
+.cycles .volume-row b{margin-right:auto}
+.cycles .volume-row span,.cycles .card p{color:#485458}
+.cycles .actions{margin-top:20px}
+.cycles .volume-edit .row{margin-bottom:10px}
+.cycles .volume-edit label{margin:8px 0}
+.cycles .new-volume label:first-child{flex:1 1 270px}
+.cycles .new-volume label{max-width:100%}
+.cycles .visibility input[type=checkbox]{width:22px;height:22px;accent-color:#22282c}
+.cycles .remove{color:#942e25;margin-left:auto}
+.cycles .volume-edit button:not(.link){min-width:44px;font-size:22px;line-height:1}
+.cycles .volume-edit select{margin-top:6px}
+@media(max-width:600px){
+.cycles .volume-row b,.cycles .volume-edit b{width:100%}
+.cycles .remove{margin-left:0}
+.cycles .actions select{width:100%}
+}

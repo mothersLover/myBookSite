@@ -13,7 +13,14 @@ import static site.Library.*;
 public class Pages {
     private final Library library;
     private final MediaLibrary media;
-    Pages(Library library,MediaLibrary media) { this.library=library; this.media=media; }
+    private final Cycles cycles;
+    private final Galleries galleries;
+    Pages(Galleries galleries,Library library,MediaLibrary media,Cycles cycles) {
+        this.galleries=galleries;
+        this.library=library;
+        this.media=media;
+        this.cycles=cycles;
+    }
 
     @Value("${AUTHOR_NAME:Книги автора}") String author;
     @ModelAttribute("author") String author() { return library.settings().map(Settings::author).orElse(author); }
@@ -23,6 +30,8 @@ public class Pages {
 
     @GetMapping({"/","/books/{id}"})
     String home(@PathVariable(required=false) Long id, Model model) {
+        var catalog=cycles.list(false);
+        model.addAttribute("cycles",catalog);
         var books = library.books(false);
         model.addAttribute("books", books).addAttribute("news",library.news(5));
         if (id == null && books.isEmpty()) return "home";
@@ -32,6 +41,10 @@ public class Pages {
                 if (id != null) throw new ResponseStatusException(NOT_FOUND);
                 return books.getFirst();
             });
+        catalog.stream().filter(c->c.volumes().stream().anyMatch(v->v.bookId()==book.id()))
+            .findFirst().ifPresent(c->model.addAttribute("cycle",c));
+        model.addAttribute("slides",galleries.images(book.id()))
+            .addAttribute("seconds",galleries.seconds(book.id()));
         model.addAttribute("cover",media.find(book.cover(),false))
             .addAttribute("trailer",media.find(book.trailer(),false));
         var items = library.items(book.id(), false);
@@ -42,6 +55,27 @@ public class Pages {
             .addAttribute("first",items.getFirst()).addAttribute("last",items.getLast())
             .addAttribute("windows",windows).addAttribute("formats",library.formats(book.id()));
         return "home";
+    }
+
+    @GetMapping("/cycles/{id}")
+    String cycle(@PathVariable long id,@RequestParam(required=false) Long book,Model model){
+        var cycle=cycles.list(false).stream().filter(c->c.series().id()==id)
+            .findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+        model.addAttribute("cycle",cycle);
+        var selected=cycle.volumes().stream().filter(v->v.released()>0 && (book==null || v.bookId()==book))
+            .findFirst();
+        if(selected.isEmpty()){
+            if(book!=null)throw new ResponseStatusException(NOT_FOUND);
+            return "cycle";
+        }
+        var volume=library.book(selected.get().bookId());
+        var chapters=library.items(volume.id(),false);
+        if(chapters.isEmpty())throw new ResponseStatusException(NOT_FOUND);
+        model.addAttribute("volume",volume).addAttribute("items",chapters)
+            .addAttribute("first",chapters.getFirst())
+            .addAttribute("cover",media.find(volume.cover(),false))
+            .addAttribute("formats",library.formats(volume.id()));
+        return "cycle";
     }
 
     @GetMapping("/news")
@@ -65,6 +99,19 @@ public class Pages {
             if (item.position()>chapter.position()) {
                 model.addAttribute("next",item);
                 break;
+            }
+        }
+        for(var cycle:cycles.list(false)){
+            var volumes=cycle.volumes();
+            for(int i=0;i<volumes.size();i++){
+                var current=volumes.get(i);
+                if(current.bookId()!=chapter.bookId())continue;
+                model.addAttribute("series",cycle.series());
+                if(!model.containsAttribute("next")&&current.released()==current.planned()&&i+1<volumes.size()){
+                    var following=volumes.get(i+1);
+                    if(following.released()>0&&following.position()==current.position()+1)
+                        model.addAttribute("following",following);
+                }
             }
         }
         return render(chapter,model,false);
