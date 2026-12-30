@@ -1,4 +1,4 @@
-import {read,write,track} from './places.js'
+import {read,write,track,readingRatio} from './places.js'
 const el = id => document.getElementById(id)
 const article = document.querySelector('article')
 let size = Number(read('fontSize')) || 21
@@ -10,14 +10,15 @@ function apply(){
   el('less').disabled = size<=16
   el('more').disabled = size>=34
   document.body.classList.toggle('night',night)
-  el('theme').textContent = night ? 'Светлый фон' : 'Затемнение'
+  el('theme').setAttribute('aria-pressed',String(night))
+  el('theme').querySelector('span').textContent = night ? 'Светлый фон' : 'Ночной режим'
   write('fontSize',size)
   write('night',night)
   progress()
 }
 function progress(){
-  const height = document.documentElement.scrollHeight-innerHeight
-  const percent=(height>0 ? Math.min(100,Math.max(0,Math.round(scrollY/height*100))) : 100)+'%'
+  const ratio=readingRatio(article)
+  const percent=(ratio===1?100:Math.min(99,Math.round(ratio*100)))+'%'
   el('progress').textContent=percent
   el('fill').style.width=percent
 }

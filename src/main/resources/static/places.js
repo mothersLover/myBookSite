@@ -21,6 +21,16 @@ export function placeFor(book){
   return null
 }
 
+// Ignore navigation, sharing and the author profile after the last line.
+export function readingHeight(article){
+  return Math.max(0,article.getBoundingClientRect().bottom+scrollY-innerHeight)
+}
+export function readingRatio(article){
+  const height=readingHeight(article)
+  if(scrollY<=0)return 0
+  return scrollY>=height-1?1:scrollY/height
+}
+
 export function track(article,progress){
   const {book,chapter,revision}=article.closest('main').dataset
   if(!book)return
@@ -32,11 +42,10 @@ export function track(article,progress){
 
   const header=document.querySelector('header')
   const blocks=article.children
-  const maxScroll=()=>Math.max(0,document.documentElement.scrollHeight-innerHeight)
+  const maxScroll=()=>readingHeight(article)
   function current(){
-    const height=maxScroll()
-    const ratio=height?Math.max(0,Math.min(1,scrollY/height)):0
-    const point={chapter,revision,ratio,finished:height>0&&height-scrollY<=2}
+    const ratio=readingRatio(article)
+    const point={chapter,revision,ratio,finished:ratio===1}
     const top=header.getBoundingClientRect().bottom
     // Find the first block still visible below the sticky header.
     let lo=0,hi=blocks.length
@@ -54,11 +63,13 @@ export function track(article,progress){
   }
 
   let pending=false,timer,restoring=!!saved,observer,restoredAt
+  let width=innerWidth,anchor=saved
   function save(){
     clearTimeout(timer)
     if(!pending||restoring)return
     pending=false
-    write(key,JSON.stringify(current()))
+    anchor=current()
+    write(key,JSON.stringify(anchor))
   }
   function changed(){
     pending=true
@@ -72,7 +83,7 @@ export function track(article,progress){
   }
   function position(point){
     const max=maxScroll()
-    let target=point.finished?max:point.ratio*max
+    let target=point.finished?Math.max(1,max):point.ratio*max
     if(!point.finished&&revision===point.revision&&Number.isInteger(point.block)&&
        point.offset>=0&&point.offset<=1&&blocks[point.block]){
       const rect=blocks[point.block].getBoundingClientRect()
@@ -108,7 +119,16 @@ export function track(article,progress){
     pending=true
     save()
   }
+  addEventListener('resize',()=>{
+    if(width===innerWidth)return
+    width=innerWidth
+    if(anchor&&!restoring&&!anchor.finished){
+      position(anchor)
+      changed()
+    }
+  })
   addEventListener('scroll',()=>{
+    if(width!==innerWidth)return
     if(restoring&&scrollY===restoredAt)return
     release()
     changed()
@@ -120,6 +140,7 @@ export function track(article,progress){
   addEventListener('storage',e=>{
     if(e.key===key||e.key===null){
       pending=false
+      anchor=null
       release()
     }
   })

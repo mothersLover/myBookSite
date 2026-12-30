@@ -11,6 +11,7 @@
 <th:block th:replace="~{sharing :: head}"></th:block>
 </head>
 <body class="reader">
+<script>try{if(localStorage.getItem('night')==='true')document.body.classList.add('night')}catch{}</script>
 <header>
 <a th:href="${preview ? '/admin' : '/books/'+book.id+'#contents'}" th:text="${preview ? 'Предпросмотр' : 'Оглавление'}"></a>
 <span class="reading-progress">Прочитано <span id="progress">0%</span></span>
@@ -18,7 +19,11 @@
 <button id="less" aria-label="Уменьшить шрифт">А−</button>
 <output id="scale" aria-label="Размер шрифта">100%</output>
 <button id="more" aria-label="Увеличить шрифт">А+</button></div>
-<button id="theme">Затемнение</button><div class="read-track" aria-hidden="true"><div id="fill"></div></div></header>
+<button id="theme" aria-label="Ночной режим" aria-pressed="false">
+<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+<path class="moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+</svg><span>Ночной режим</span></button><div class="read-track" aria-hidden="true"><div id="fill"></div></div></header>
 <main class="page" th:attr="data-book=${preview ? null : book.id},data-chapter=${chapter.id},data-revision=${chapter.revision}">
 <p>[[${book.title}]] · Глава [[${chapter.position}]]</p>
 <h1 th:text="${chapter.title}"></h1>
