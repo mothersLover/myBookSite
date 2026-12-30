@@ -59,3 +59,27 @@
   .cabinet aside nav{gap:0}
   .cabinet aside div{color:#bbc3c6}
 }
+.workspace .edittools{position:sticky;top:0;background:#e4e9e9;display:flex;flex-wrap:wrap;gap:4px;padding:8px;z-index:1;border:1px solid #bac5c7}
+.workspace .edittools button,.workspace .edittools select{font-size:16px;padding:5px 8px;min-width:34px;background:#fff;border:1px solid transparent}
+.workspace .edittools button:hover{border-color:#384247}
+.workspace .edittools button[aria-pressed=true]{background:#f4be3e}
+.workspace .edittools .bold{font-weight:bold}
+.workspace .edittools .italic{font-style:italic}
+.workspace .edittools .strike{text-decoration:line-through}
+.workspace .edittools .underline{text-decoration:underline}
+.workspace .edittools input[hidden]{display:none}
+.workspace .writing .manuscript{background:#fff;min-height:360px;padding:22px;border:1px solid #bac5c7;font:18px/1.7 'Literata Variable',Georgia,serif;outline-offset:-2px}
+.workspace .writing .manuscript p{margin:0}
+.workspace .manuscript p+p{text-indent:1.6em}
+.workspace .manuscript p[style*="center"],.workspace .manuscript p[style*="right"]{text-indent:0}
+.workspace .manuscript .ProseMirror-selectednode{outline:2px solid #bb8100}
+.workspace .writing small{color:#4b555b;display:block;margin:8px 0}
+.workspace .proof{width:min(94vw,800px);background:#e6e9e8;color:#22282c;padding:clamp(16px,4vw,48px);border:0}
+.workspace .proof::backdrop{background:#101618ba}
+.workspace .proof h1{margin:30px 0}
+.workspace .proof p{margin:0}
+.workspace .import-report{padding:10px 14px;background:#e4e9e9}
+.workspace .import-report summary{cursor:pointer}
+.workspace .import-report p{font-size:15px;margin:6px 0}
+.workspace [role=status]:not(:empty){position:static}
+@media(max-width:760px){.workspace .editing .card{padding:12px}.workspace .writing .manuscript{padding:14px}.workspace .edittools{position:static}}

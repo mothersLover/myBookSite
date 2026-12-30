@@ -18,7 +18,8 @@
 <main class="page">
 <p>[[${book.title}]] · Глава [[${chapter.position}]]</p>
 <h1 th:text="${chapter.title}"></h1>
-<article><p th:each="p : ${paragraphs}" th:classappend="${p == '***' ? 'break' : ''}" th:text="${p}"></p></article>
+<article class="prose" th:if="${chapter.rich}" th:utext="${chapter.body}"></article>
+<article th:unless="${chapter.rich}"><p th:each="p : ${paragraphs}" th:classappend="${p == '***' ? 'break' : ''}" th:text="${p}"></p></article>
 <nav class="line" th:unless="${preview}">
 <a th:if="${next}" th:href="|/read/${next.id}|">Следующая глава · [[${next.title}]] →</a>
 <p th:unless="${next}">Это последняя опубликованная глава.</p>

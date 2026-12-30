@@ -74,7 +74,7 @@ public class Pages {
     private String render(Chapter chapter, Model model, boolean preview) {
         model.addAttribute("preview",preview).addAttribute("chapter",chapter)
             .addAttribute("book",library.book(chapter.bookId()))
-            .addAttribute("paragraphs",chapter.body().lines().map(String::strip)
+            .addAttribute("paragraphs",chapter.rich()?List.of():chapter.body().lines().map(String::strip)
                 .filter(s -> !s.isEmpty()).toList());
         return "reader";
     }

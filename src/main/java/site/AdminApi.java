@@ -57,24 +57,25 @@ public class AdminApi {
     @PostMapping("/chapters")
     long saveChapter(@RequestBody Chapter c) {
         if (c.title()==null || c.title().isBlank() || c.title().length()>250 ||
-            c.body()==null || c.body().isBlank() || c.body().length()>1000000 ||
+            c.body()==null || c.body().isBlank() || (!c.rich() && c.body().length()>1000000) ||
             c.position()<1 || c.position()>lockBook(c.bookId()))
             throw new ResponseStatusException(BAD_REQUEST);
         publication.validate(c.published(),c.scheduledAt());
+        String body=c.rich()?ChapterHtml.sanitize(c.body()):c.body();
         String part=Objects.toString(c.part(),"").strip();
         if (part.length()>150) throw new ResponseStatusException(BAD_REQUEST);
         if (c.id()==0)
             return db.sql("""
-                insert into chapters(book_id,position,title,body,published,scheduled_at,published_at,part)
-                values (?,?,?,?,?,?,case when ? then editorial_now() end,?) returning id
-                """).params(c.bookId(),c.position(),c.title().strip(),c.body(),c.published(),
-                    c.scheduledAt(),c.published(),part).query(Long.class).single();
+                insert into chapters(book_id,position,title,body,published,scheduled_at,published_at,part,rich)
+                values (?,?,?,?,?,?,case when ? then editorial_now() end,?,?) returning id
+                """).params(c.bookId(),c.position(),c.title().strip(),body,c.published(),
+                    c.scheduledAt(),c.published(),part,c.rich()).query(Long.class).single();
         int count=db.sql("""
             update chapters set position=?,title=?,body=?,published=?,scheduled_at=?,
                 published_at=case when ? then case when published then published_at else editorial_now() end end,
-                part=?, revision=revision+1 where id=? and book_id=? and revision=?
-            """).params(c.position(),c.title().strip(),c.body(),c.published(),c.scheduledAt(),
-                c.published(),part,c.id(),c.bookId(),c.revision()).update();
+                part=?, rich=?, revision=revision+1 where id=? and book_id=? and revision=?
+            """).params(c.position(),c.title().strip(),body,c.published(),c.scheduledAt(),
+                c.published(),part,c.rich(),c.id(),c.bookId(),c.revision()).update();
         if (count==0) throw Publication.stale();
         return c.id();
     }
@@ -95,7 +96,7 @@ public class AdminApi {
 
     @GetMapping("/chapters/{id}/versions/{revision}")
     Map<String,Object> version(@PathVariable long id,@PathVariable int revision) {
-        return db.sql("select title,body from chapter_versions where chapter_id=? and revision=?")
+        return db.sql("select title,body,rich from chapter_versions where chapter_id=? and revision=?")
             .params(id,revision).query().singleRow();
     }
 

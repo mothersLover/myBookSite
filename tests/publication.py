@@ -72,4 +72,20 @@ assert public("/news").count(tag) == 1
 assert tag in public(f"/books/{book}")
 public(f"/read/{ids[1]}", 404)
 public(f"/read/{ids[2]}", 404)
+# Switching from a plain chapter to formatted content preserves the previous format.
+old = chapter(0)
+assert not old["rich"]
+html = '<p style="text-align: center;"><em>Snow</em><span data-note="Note"></span></p><hr>'
+api("chapters", dict(old, body=html + "<unknown>Word</unknown>", rich=True))
+rendered = public(f"/read/{ids[0]}")
+assert html in rendered and "<unknown>" not in rendered
+version = api(f"chapters/{ids[0]}/versions/{old['revision']}")
+assert not version["rich"] and version["body"] == "Updated"
+rich = chapter(0)
+api("chapters", dict(rich, body="<p></p>"), 400)
+api("chapters", dict(rich, body='<img src="https://example.org/photo.jpg">'), 400)
+api("chapters", dict(rich, body="<em>word</em>", rich=False))
+assert "&lt;em&gt;word&lt;/em&gt;" in public(f"/read/{ids[0]}")
+archived = api(f"chapters/{ids[0]}/versions/{rich['revision']}")
+assert archived["rich"] and html in archived["body"]
 print("PASS", tag)

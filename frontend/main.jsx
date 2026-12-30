@@ -4,6 +4,9 @@ import mammoth from 'mammoth/mammoth.browser'
 import '@fontsource-variable/jost'
 import '@fontsource-variable/literata'
 
+import '@fontsource-variable/literata/wght-italic.css'
+import {ChapterEditor} from './ChapterEditor'
+import {readWord} from './word'
 import {Batch,Release} from './Schedule'
 import {Dashboard,Listing} from './Library'
 import './cabinet.css'
@@ -31,6 +34,7 @@ function Admin(){
   const [books,setBooks]=useState([]), [data,setData]=useState(null)
   const [posts,setPosts]=useState([]),[settings,setSettings]=useState({})
   const [tab,setTab]=useState(tabs[0]),[batch,setBatch]=useState(false)
+  const [report,setReport]=useState(null)
   const [versions,setVersions]=useState([])
   const [form,setForm]=useState(null), [message,setMessage]=useState(''), [busy,setBusy]=useState(false)
   const [dirty,setDirty]=useState(false)
@@ -70,9 +74,9 @@ function Admin(){
     if(dirty&&!confirm('Закрыть без сохранения?'))return
     run(async()=>{await load(book?.id);setTab(target);window.scrollTo(0,0)})
   }
-  function change(patch){setForm({...form,...patch});setDirty(true)}
+  function change(patch){setForm(current=>({...current,...patch}));setDirty(true)}
   function edit(value){
-    setMessage('');setVersions([]);setForm(value);setDirty(false);window.scrollTo(0,0)
+    setMessage('');setReport(null);setVersions([]);setForm(value);setDirty(false);window.scrollTo(0,0)
   }
   function open(item){
     run(async()=>{
@@ -103,6 +107,13 @@ function Admin(){
   async function importWord(file){
     if(!file || (form.body && !confirm('Заменить текст в редакторе?')))return
     if(file.size>20*1024*1024)throw Error('Размер DOCX превышает 20 МБ.')
+    if(isChapter){
+      const imported=await readWord(file)
+      setReport(imported.report)
+      change({body:imported.body,rich:true,title:form.title||file.name.replace(/\.docx$/i,'')})
+      setMessage('DOCX загружен в редактор. Проверьте текст перед сохранением.')
+      return
+    }
     const {value}=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})
     if(!value.trim())throw Error('В документе нет текста.')
     change({body:value.trim(),title:form.title||file.name.replace(/\.docx$/i,'')})
@@ -141,15 +152,20 @@ function Admin(){
         <section className="card">
         {isChapter&&<h2>{book.title}</h2>}
         {isPost&&<label>Вид<select value={form.kind} onChange={e=>change({kind:e.target.value})}><option>Новость</option><option>Заметка</option></select></label>}
-        {(isChapter||isPost)&&<label>Загрузить DOCX · только текст и абзацы
+        {(isChapter||isPost)&&<label>Загрузить DOCX · {isChapter?'с форматированием, до 20 МБ':'только текст и абзацы'}
           <input type="file" accept=".docx" onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importWord(f))}}/></label>}
+        {isChapter&&report&&<div className="import-report">
+          Сносок — {report.notes}, иллюстраций — {report.images}.
+          {report.warnings.length>0&&<details><summary>Проверьте оформление · {report.warnings.length} предупреждений</summary>
+            {report.warnings.map(w=><p key={w}>{w}</p>)}</details>}
+        </div>}
         <label>Название {isChapter?'главы':isPost?'записи':'книги'}<input required maxLength={250} value={form.title} onChange={e=>change({title:e.target.value})}/></label>
         {isChapter&&<div className="toolbar">
           <label>Номер главы<input type="number" min="1" max={book.planned} required value={form.position} onChange={e=>change({position:+e.target.value})}/></label>
           <label>Часть книги<input maxLength={150} list="parts" value={form.part} onChange={e=>change({part:e.target.value})}/></label>
           <datalist id="parts">{[...new Set(items.map(c=>c.part).filter(Boolean))].map(x=><option key={x}>{x}</option>)}</datalist>
         </div>}
-        {isChapter||isPost?<label>Текст<textarea rows="14" required maxLength={1000000} value={form.body} onChange={e=>change({body:e.target.value})}/></label>:
+        {isChapter?<ChapterEditor {...{form,change,busy}}/>:isPost?<label>Текст<textarea rows="14" required maxLength={1000000} value={form.body} onChange={e=>change({body:e.target.value})}/></label>:
           <><label>Количество глав по плану<input type="number" min="1" max="2000" required value={form.planned} onChange={e=>change({planned:+e.target.value})}/></label>
           <label>Аннотация<textarea rows="6" maxLength={5000} value={form.description} onChange={e=>change({description:e.target.value})}/></label>
           <button className="primary">Сохранить книгу</button></>}
@@ -157,7 +173,7 @@ function Admin(){
           <p>Выберите версию, чтобы подставить текст и название. Изменения вступят в силу после сохранения.</p>
           {versions.map(v=><button type="button" className="task" key={v.revision} onClick={()=>run(async()=>{
             if(!dirty||confirm('Заменить текущий текст и название?')){
-              change(await api('chapters/'+form.id+'/versions/'+v.revision))
+              setReport(null);change(await api('chapters/'+form.id+'/versions/'+v.revision))
               setMessage('Версия загружена в редактор. Проверьте текст и сохраните изменения.')
             }
           })}>{v.saved} · {v.title}</button>)}

@@ -11,7 +11,7 @@ import static org.springframework.http.HttpStatus.*;
 public class Library {
     public record Book(long id, String title, String description, int planned) {}
     public record Chapter(long id, long bookId, int position, String title, String body, boolean published,
-        LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part) {}
+        LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part, boolean rich) {}
     public record Item(long id, int position, String title, boolean published,
         LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part) {}
 

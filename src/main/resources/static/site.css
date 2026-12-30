@@ -60,3 +60,18 @@ header{gap:12px}
 .reader button{padding:10px 6px}
 .panel{padding:26px 5vw}
 }
+.prose{counter-reset:notes;overflow-wrap:anywhere;white-space:pre-wrap}
+.prose p:empty{min-height:1em}
+.prose p[style*="center"],.prose p[style*="right"],.prose p:has(img:only-child){text-indent:0}
+.prose img:not(.ProseMirror-separator){display:block;max-width:100%;height:auto;margin:1.2em auto}
+.prose blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #c1932e;font-style:italic}
+.prose hr{border:0;text-align:center;margin:1.5em 0}
+.prose hr:after{content:"✳   ✳   ✳";font-size:.75em}
+.prose [data-note]{counter-increment:notes;vertical-align:super;font:600 .75em 'Jost Variable',sans-serif;cursor:pointer;text-indent:0;display:inline-block}
+.prose [data-note]:before{content:counter(notes);padding:0 .35em;color:#22282c;background:#f4be3e}
+.prose [data-note][aria-expanded=true]:after{content:attr(data-note);display:block;padding:.6em 1em;color:inherit;font-weight:400;white-space:pre-wrap;border-left:3px solid #f4be3e}
+.prose [data-note][aria-expanded=true]{display:block;margin:1em 0;font-size:.9em}
+.prose h2,.prose h3,.prose h4{font-family:inherit;line-height:1.35;margin:1.2em 0 .6em;font-weight:600}
+.prose h2{font-size:1.35em}
+.prose ul,.prose ol{padding-left:1.5em}
+.prose li p{margin:0}

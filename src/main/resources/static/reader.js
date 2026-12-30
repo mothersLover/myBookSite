@@ -22,3 +22,19 @@ addEventListener('scroll',progress,{passive:true})
 addEventListener('resize',progress)
 apply()
 document.fonts.ready.then(progress)
+article.querySelectorAll('[data-note]').forEach((note,i)=>{
+  note.tabIndex=0
+  note.setAttribute('role','button')
+  note.setAttribute('aria-label','Сноска '+(i+1))
+  note.setAttribute('aria-expanded','false')
+  note.onclick=()=>{
+    const expanded=note.getAttribute('aria-expanded')!=='true'
+    note.setAttribute('aria-expanded',String(expanded))
+    note.setAttribute('aria-label',expanded?note.dataset.note:'Сноска '+(i+1))
+    progress()
+  }
+  note.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();note.click()}
+  }
+})
+article.querySelectorAll('img').forEach(img=>img.addEventListener('load',progress))

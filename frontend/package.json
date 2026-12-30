@@ -1,9 +1,22 @@
 {
   "private": true,
-  "scripts": {"build": "esbuild main.jsx --bundle --minify --outfile=dist/admin.js --loader:.woff2=file --loader:.woff=file"},
+  "scripts": {
+    "build": "esbuild main.jsx --bundle --minify --outfile=dist/admin.js --loader:.woff2=file --loader:.woff=file"
+  },
   "dependencies": {
-    "react": "^19.2.0", "react-dom": "^19.2.0", "mammoth": "^1.11.0",
-    "@fontsource-variable/jost": "^5.2.0", "@fontsource-variable/literata": "^5.2.0",
-    "esbuild": "^0.25.0"
+    "@fontsource-variable/jost": "^5.2.0",
+    "@fontsource-variable/literata": "^5.2.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-subscript": "^3.35.3",
+    "@tiptap/extension-superscript": "^3.35.3",
+    "@tiptap/extension-text-align": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "dompurify": "^3.5.2",
+    "esbuild": "^0.25.0",
+    "mammoth": "^1.11.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   }
 }
