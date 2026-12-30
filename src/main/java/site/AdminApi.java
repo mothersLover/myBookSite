@@ -13,7 +13,9 @@ import static site.Library.*;
 public class AdminApi {
     private final Library library;
     private final org.springframework.jdbc.core.simple.JdbcClient db;
-    AdminApi(Library library, org.springframework.jdbc.core.simple.JdbcClient db) {
+    private final Publication publication;
+    AdminApi(Library library, org.springframework.jdbc.core.simple.JdbcClient db, Publication publication) {
+        this.publication=publication;
         this.library = library;
         this.db = db;
     }
@@ -58,19 +60,103 @@ public class AdminApi {
             c.body()==null || c.body().isBlank() || c.body().length()>1000000 ||
             c.position()<1 || c.position()>lockBook(c.bookId()))
             throw new ResponseStatusException(BAD_REQUEST);
-        try {
-            if (c.id()==0)
-                return db.sql("""
-                    insert into chapters(book_id,position,title,body,published) values (?,?,?,?,?) returning id
-                    """).params(c.bookId(),c.position(),c.title().strip(),c.body(),c.published())
-                    .query(Long.class).single();
-            int count = db.sql("""
-                update chapters set position=?,title=?,body=?,published=? where id=? and book_id=?
-                """).params(c.position(),c.title().strip(),c.body(),c.published(),c.id(),c.bookId()).update();
-            if (count==0) throw new ResponseStatusException(NOT_FOUND);
-            return c.id();
-        } catch (DuplicateKeyException e) {
-            throw new ResponseStatusException(CONFLICT);
-        }
+        publication.validate(c.published(),c.scheduledAt());
+        String part=Objects.toString(c.part(),"").strip();
+        if (part.length()>150) throw new ResponseStatusException(BAD_REQUEST);
+        if (c.id()==0)
+            return db.sql("""
+                insert into chapters(book_id,position,title,body,published,scheduled_at,published_at,part)
+                values (?,?,?,?,?,?,case when ? then editorial_now() end,?) returning id
+                """).params(c.bookId(),c.position(),c.title().strip(),c.body(),c.published(),
+                    c.scheduledAt(),c.published(),part).query(Long.class).single();
+        int count=db.sql("""
+            update chapters set position=?,title=?,body=?,published=?,scheduled_at=?,
+                published_at=case when ? then case when published then published_at else editorial_now() end end,
+                part=?, revision=revision+1 where id=? and book_id=? and revision=?
+            """).params(c.position(),c.title().strip(),c.body(),c.published(),c.scheduledAt(),
+                c.published(),part,c.id(),c.bookId(),c.revision()).update();
+        if (count==0) throw Publication.stale();
+        return c.id();
+    }
+
+    @PostMapping("/schedule")
+    boolean schedule(@RequestBody Publication.Batch batch) {
+        publication.schedule(batch);
+        return true;
+    }
+
+    @GetMapping("/chapters/{id}/versions")
+    List<Map<String,Object>> versions(@PathVariable long id) {
+        return db.sql("""
+            select revision,title,to_char(saved_at,'DD.MM.YYYY HH24:MI') as saved
+            from chapter_versions where chapter_id=? order by revision desc
+            """).param(id).query().listOfRows();
+    }
+
+    @GetMapping("/chapters/{id}/versions/{revision}")
+    Map<String,Object> version(@PathVariable long id,@PathVariable int revision) {
+        return db.sql("select title,body from chapter_versions where chapter_id=? and revision=?")
+            .params(id,revision).query().singleRow();
+    }
+
+    @GetMapping("/settings")
+    Settings settings(@org.springframework.beans.factory.annotation.Value("${AUTHOR_NAME:Книги автора}") String author) {
+        return library.settings().orElse(new Settings(author,null));
+    }
+
+    @PostMapping("/settings")
+    boolean saveSettings(@RequestBody Settings s) {
+        if (s.author()==null || s.author().isBlank() || s.author().length()>120)
+            throw new ResponseStatusException(BAD_REQUEST);
+        if (s.featured()!=null) library.book(s.featured());
+        db.sql("""
+            insert into site_settings(author,featured) values (?,?)
+            on conflict(singleton) do update set author=excluded.author,featured=excluded.featured
+            """).params(s.author().strip(),s.featured()).update();
+        return true;
+    }
+
+    @GetMapping("/posts")
+    List<Post> posts() {
+        return db.sql("select id,title,'' as body,kind,published,scheduled_at,published_at,revision from posts order by id desc")
+            .query(Post.class).list();
+    }
+
+    @GetMapping("/posts/{id}")
+    Post post(@PathVariable long id) { return library.post(id,true); }
+
+    @PostMapping("/posts")
+    long savePost(@RequestBody Post p) {
+        if (p.title()==null || p.title().isBlank() || p.title().length()>250 ||
+            p.body()==null || p.body().isBlank() || p.body().length()>1000000 ||
+            !("Новость".equals(p.kind()) || "Заметка".equals(p.kind())))
+            throw new ResponseStatusException(BAD_REQUEST);
+        publication.validate(p.published(),p.scheduledAt());
+        if (p.id()==0)
+            return db.sql("""
+                insert into posts(title,body,kind,published,scheduled_at,published_at)
+                values (?,?,?,?,?,case when ? then editorial_now() end) returning id
+                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published())
+                .query(Long.class).single();
+        if (db.sql("""
+            update posts set title=?,body=?,kind=?,published=?,scheduled_at=?,
+                published_at=case when ? then coalesce(published_at,editorial_now()) end,
+                revision=revision+1 where id=? and revision=?
+            """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),
+                p.published(),p.id(),p.revision()).update()==0) throw Publication.stale();
+        return p.id();
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    @ResponseStatus(CONFLICT)
+    Map<String,String> duplicate() {
+        return Map.of("message","Номер главы или время выпуска уже заняты в этой книге.");
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    org.springframework.http.ResponseEntity<?> invalid(ResponseStatusException ex) {
+        return org.springframework.http.ResponseEntity.status(ex.getStatusCode()).body(
+            Map.of("message", Objects.toString(ex.getReason(),ex.getStatusCode()==CONFLICT ?
+                "В книге есть главы с большими номерами." : "Проверьте заполненные поля.")));
     }
 }

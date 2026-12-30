@@ -8,10 +8,9 @@
 <link rel="stylesheet" href="/site.css">
 <meta name="csrf" th:content="${_csrf.token}">
 </head>
-<body>
-<header><b>Кабинет автора</b><a href="/" target="_blank">Открыть сайт</a>
-<form th:action="@{/logout}" method="post"><button>Выйти</button></form></header>
-<main id="root" class="panel"></main>
+<body class="cabinet">
+<form id="logout" th:action="@{/logout}" method="post"></form>
+<main id="root"></main>
 <script src="/admin.js"></script>
 </body>
 </html>

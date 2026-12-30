@@ -1,6 +1,7 @@
 package site;
 
 import java.util.*;
+import java.time.LocalDateTime;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.server.ResponseStatusException;
@@ -9,8 +10,29 @@ import static org.springframework.http.HttpStatus.*;
 @Repository
 public class Library {
     public record Book(long id, String title, String description, int planned) {}
-    public record Chapter(long id, long bookId, int position, String title, String body, boolean published) {}
-    public record Item(long id, int position, String title, boolean published) {}
+    public record Chapter(long id, long bookId, int position, String title, String body, boolean published,
+        LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part) {}
+    public record Item(long id, int position, String title, boolean published,
+        LocalDateTime scheduledAt, LocalDateTime publishedAt, int revision, String part) {}
+
+    public record Settings(String author,Long featured) {}
+    public record Post(long id,String title,String body,String kind,boolean published,
+                       LocalDateTime scheduledAt,LocalDateTime publishedAt,int revision) {}
+    public record News(String title,String kind,LocalDateTime publishedAt,String url) {}
+
+    Optional<Settings> settings() {
+        return db.sql("select author,featured from site_settings").query(Settings.class).optional();
+    }
+
+    List<News> news(int limit) {
+        return db.sql("select * from news_feed order by published_at desc,url limit ?")
+            .param(limit).query(News.class).list();
+    }
+
+    Post post(long id, boolean admin) {
+        return db.sql("select * from posts where id=? and (? or published)")
+            .params(id,admin).query(Post.class).optional().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
 
     final JdbcClient db;
     Library(JdbcClient db) { this.db = db; }
@@ -30,7 +52,7 @@ public class Library {
 
     List<Item> items(long book, boolean admin) {
         return db.sql("""
-            select id,position,title,published from chapters
+            select id,position,title,published,scheduled_at,published_at,revision,part from chapters
             where book_id=? and (? or published) order by position
             """).params(book,admin).query(Item.class).list();
     }

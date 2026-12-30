@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новости и заметки</title>
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/site.css">
+
+</head>
+<body>
+<header><a class="brand" href="/" th:text="${author}"></a><a href="/news">Новости и заметки</a></header>
+<main class="panel" th:unless="${post}">
+<h1>Новости и заметки</h1>
+<p th:if="${news.isEmpty()}">Записей пока нет.</p>
+<a class="line" th:each="n : ${news}" th:href="${n.url}"><b th:text="${n.title}"></b>
+[[${n.kind}]] · [[${#temporals.format(n.publishedAt,'dd.MM.yyyy')}]]</a>
+</main>
+<main class="page" th:if="${post}">
+<p>[[${post.kind}]] · [[${#temporals.format(post.publishedAt,'dd.MM.yyyy')}]]</p>
+<h1 th:text="${post.title}"></h1>
+<article style="white-space:pre-line" th:text="${post.body}"></article>
+<a href="/news">Все записи</a>
+</main></body>
+</html>

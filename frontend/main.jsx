@@ -4,6 +4,10 @@ import mammoth from 'mammoth/mammoth.browser'
 import '@fontsource-variable/jost'
 import '@fontsource-variable/literata'
 
+import {Batch,Release} from './Schedule'
+import {Dashboard,Listing} from './Library'
+import './cabinet.css'
+
 async function api(url, body, method = body ? 'POST' : 'GET') {
   const headers = {'X-CSRF-TOKEN':document.querySelector('meta[name=csrf]').content}
   if (body && !(body instanceof FormData)) {
@@ -12,46 +16,88 @@ async function api(url, body, method = body ? 'POST' : 'GET') {
   }
   const r=await fetch('/admin/api/'+url,{headers,method,body})
   if(r.redirected || r.status===403) throw Error('Сессия истекла. Войдите снова в другой вкладке.')
-  if(r.status===409) throw Error(url==='chapters'?'Этот номер главы уже занят.':'В книге есть главы с большими номерами.')
+  if(!r.ok && r.headers.get('content-type')?.includes('application/json')){
+    const error=await r.json()
+    throw Error(error.message||'Не удалось выполнить действие. Проверьте данные.')
+  }
   if(!r.ok) throw Error('Проверьте поля и формат файла. Максимальный размер файла — 100 МБ.')
   return r.json()
 }
 
+const tabs=['Сводка','Книги','Главы','Новости и заметки','Файлы','Настройки']
+const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
+
 function Admin(){
   const [books,setBooks]=useState([]), [data,setData]=useState(null)
+  const [posts,setPosts]=useState([]),[settings,setSettings]=useState({})
+  const [tab,setTab]=useState(tabs[0]),[batch,setBatch]=useState(false)
+  const [versions,setVersions]=useState([])
   const [form,setForm]=useState(null), [message,setMessage]=useState(''), [busy,setBusy]=useState(false)
   const [dirty,setDirty]=useState(false)
   const isChapter=form && 'bookId' in form
+  const isPost=form && 'kind' in form
+  const book=data?.book, items=data?.chapters||[]
   async function run(fn){
     setBusy(true);setMessage('')
     try{await fn()}catch(e){setMessage(e.message)}finally{setBusy(false)}
   }
   async function load(id){
-    const list=await api('books')
-    setBooks(list)
+    const [list,news,options]=await Promise.all([api('books'),api('posts'),api('settings')])
     const selected=id||list[0]?.id
-    setData(selected?await api('books/'+selected):null)
-    setForm(null);setDirty(false)
+    const details=selected?await api('books/'+selected):null
+    setBooks(list);setPosts(news);setSettings(options);setData(details)
+    setForm(null);setDirty(false);setBatch(false)
   }
   useEffect(()=>{run(()=>load())},[])
+  useEffect(()=>{
+    if(form||batch||busy||dirty)return
+    let active=true
+    const timer=setInterval(async()=>{
+      try{
+        const details=book?await api('books/'+book.id):null
+        const news=await api('posts')
+        if(active){setData(details);setPosts(news)}
+      }catch(e){if(active)setMessage(e.message)}
+    },15000)
+    return ()=>{active=false;clearInterval(timer)}
+  },[book?.id,form,batch,busy,dirty])
   useEffect(()=>{
     function warn(e){if(dirty){e.preventDefault();e.returnValue=''}}
     window.addEventListener('beforeunload',warn)
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty])
+  function go(target){
+    if(dirty&&!confirm('Закрыть без сохранения?'))return
+    run(async()=>{await load(book?.id);setTab(target);window.scrollTo(0,0)})
+  }
   function change(patch){setForm({...form,...patch});setDirty(true)}
-  function edit(value){setMessage('');setForm(value);setDirty(false)}
+  function edit(value){
+    setMessage('');setVersions([]);setForm(value);setDirty(false);window.scrollTo(0,0)
+  }
+  function open(item){
+    run(async()=>{
+      const post=tab===tabs[3]
+      const path=(post?'posts/':'chapters/')+item.id
+      const value=await api(path)
+      edit({...value,mode:value.published?'now':value.scheduledAt?'schedule':'draft',
+        wasScheduled:!!value.scheduledAt,scheduledAt:value.scheduledAt?.slice(0,16)})
+      if(!post)setVersions(await api(path+'/versions'))
+    })
+  }
   function save(event){
     event.preventDefault()
-    const action=event.nativeEvent.submitter?.value
     run(async()=>{
-      if(!isChapter){await load(await api('books',form));setMessage('Книга сохранена.');return}
-      const published=action==='publish'
-      if(form.published && !published && !confirm('Снять главу с публикации?'))return
-      const id=await api('chapters',{...form,published})
-      await load(form.bookId)
-      setMessage(published?'Глава опубликована.':'Черновик сохранён.')
-      if(!published)setForm(await api('chapters/'+id))
+      if(!isChapter&&!isPost){
+        await load(await api('books',form));setTab('Главы');setMessage('Книга сохранена.');return
+      }
+      const published=form.mode==='now'
+      if(form.published && !published && !confirm('Снять с публикации?'))return
+      const {mode,wasScheduled,...values}=form
+      await api(isChapter?'chapters':'posts',{...values,published,scheduledAt:mode==='schedule'?form.scheduledAt:null})
+      await load(book?.id)
+      setTab(isChapter?'Главы':tabs[3])
+      setMessage(published?'Опубликовано.':mode==='schedule'?'Время выпуска сохранено.':'Черновик сохранён.')
+      window.scrollTo(0,0)
     })
   }
   async function importWord(file){
@@ -73,38 +119,83 @@ function Admin(){
     await load(data.book.id)
     setMessage(file?'Файл загружен.':'Файл удалён.')
   }
-  const book=data?.book
-  const next=book && Array.from({length:book.planned},(_,i)=>i+1).find(n=>!data.chapters.some(c=>c.position===n))
-  return <fieldset disabled={busy}>
-    <div role="status">{busy?'Загрузка…':message}</div>
-    {form?<form onSubmit={save} className="editor">
-      <div className="row"><h1>{isChapter?book.title:form.id?'Изменить книгу':'Новая книга'}</h1>
-      <button type="button" onClick={()=>{if(!dirty||confirm('Закрыть без сохранения?'))edit(null)}}>К списку</button></div>
-      {isChapter&&<label>Загрузить DOCX · только текст и абзацы
-        <input type="file" accept=".docx" onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importWord(f))}}/></label>}
-      <label>Название {isChapter?'главы':'книги'}<input required maxLength={250} value={form.title} onChange={e=>change({title:e.target.value})}/></label>
-      {isChapter?<><label>Номер главы<input type="number" min="1" max={book.planned} required value={form.position} onChange={e=>change({position:+e.target.value})}/></label>
-        <label>Текст главы<textarea rows="14" required maxLength={1000000} value={form.body} onChange={e=>change({body:e.target.value})}/></label></>:
-        <><label>Количество глав по плану<input type="number" min="1" max="2000" required value={form.planned} onChange={e=>change({planned:+e.target.value})}/></label>
-        <label>Аннотация<textarea rows="6" maxLength={5000} value={form.description} onChange={e=>change({description:e.target.value})}/></label></>}
-      <div className="row">{isChapter?<><button value="draft">{form.published?'Снять с публикации':'Сохранить черновик'}</button>
-        {form.id>0&&!dirty&&<a target="_blank" rel="noopener" href={'/admin/preview/'+form.id}>Предпросмотр</a>}
-        <button className="primary" value="publish">{form.published?'Обновить на сайте':'Опубликовать'}</button></>:<button className="primary">Сохранить книгу</button>}</div>
-    </form>:<>
-      <div className="row"><h1>Мои книги</h1>
-      {book&&<select aria-label="Выбрать книгу" value={book.id} onChange={e=>run(()=>load(e.target.value))}>{books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select>}
-      <button onClick={()=>edit({id:0,title:'',description:'',planned:1})}>+ Новая книга</button></div>
-      {book?<><div className="row"><h2>{book.title}</h2><button onClick={()=>edit(book)}>Изменить книгу</button></div>
-      <p>Опубликовано {data.chapters.filter(c=>c.published).length} из {book.planned}</p>
-      {next?<button className="primary" onClick={()=>edit({id:0,bookId:book.id,title:'',position:next,body:'',published:false})}>+ Добавить главу</button>:<p>Для добавления глав увеличьте их количество в настройках книги.</p>}
-      {data.chapters.map(c=><div className="row line" key={c.id}><strong>{c.position}. {c.title}</strong>
-        <a href={c.published?'/read/'+c.id:'/admin/preview/'+c.id} target="_blank" rel="noopener">{c.published?'Опубликована':'Черновик'}</a>
-        <button onClick={()=>run(async()=>edit(await api('chapters/'+c.id)))}>Изменить</button></div>)}
+
+  const next=book && Array.from({length:book.planned},(_,i)=>i+1).find(n=>!items.some(c=>c.position===n))
+  const add=next?<button className="primary" onClick={()=>edit({...blank,bookId:book.id,position:next,part:''})}>+ Добавить главу</button>:null
+  const create=<button className="primary" onClick={()=>edit({id:0,title:'',description:'',planned:1})}>+ Новая книга</button>
+  const needsBook=['Сводка','Главы','Файлы'].includes(tab)
+  return <fieldset disabled={busy} className="layout">
+    <aside><b>{settings.author||'Кабинет автора'}</b>
+      <nav>{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>go(t)}>{t}</button>)}</nav>
+      <div><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a>
+      <button form="logout" type="submit">Выйти</button></div>
+    </aside>
+    <div className="workspace">
+      <div className="row"><h1>{form?(isChapter?'Глава':isPost?'Запись':form.id?'Изменить книгу':'Новая книга'):tab}</h1>
+        {form?<button onClick={()=>go(tab)}>К списку</button>:needsBook&&book&&
+          <select aria-label="Выбрать книгу" value={book.id} onChange={e=>run(()=>load(e.target.value))}>
+            {books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select>}
+      </div>
+      <div role="status">{busy?'Загрузка…':message}</div>
+      {form?<form onSubmit={save} className={isChapter||isPost?'editing':''}>
+        <section className="card">
+        {isChapter&&<h2>{book.title}</h2>}
+        {isPost&&<label>Вид<select value={form.kind} onChange={e=>change({kind:e.target.value})}><option>Новость</option><option>Заметка</option></select></label>}
+        {(isChapter||isPost)&&<label>Загрузить DOCX · только текст и абзацы
+          <input type="file" accept=".docx" onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importWord(f))}}/></label>}
+        <label>Название {isChapter?'главы':isPost?'записи':'книги'}<input required maxLength={250} value={form.title} onChange={e=>change({title:e.target.value})}/></label>
+        {isChapter&&<div className="toolbar">
+          <label>Номер главы<input type="number" min="1" max={book.planned} required value={form.position} onChange={e=>change({position:+e.target.value})}/></label>
+          <label>Часть книги<input maxLength={150} list="parts" value={form.part} onChange={e=>change({part:e.target.value})}/></label>
+          <datalist id="parts">{[...new Set(items.map(c=>c.part).filter(Boolean))].map(x=><option key={x}>{x}</option>)}</datalist>
+        </div>}
+        {isChapter||isPost?<label>Текст<textarea rows="14" required maxLength={1000000} value={form.body} onChange={e=>change({body:e.target.value})}/></label>:
+          <><label>Количество глав по плану<input type="number" min="1" max="2000" required value={form.planned} onChange={e=>change({planned:+e.target.value})}/></label>
+          <label>Аннотация<textarea rows="6" maxLength={5000} value={form.description} onChange={e=>change({description:e.target.value})}/></label>
+          <button className="primary">Сохранить книгу</button></>}
+        {versions.length>0&&<details><summary>Предыдущие версии ({versions.length})</summary>
+          <p>Выберите версию, чтобы подставить текст и название. Изменения вступят в силу после сохранения.</p>
+          {versions.map(v=><button type="button" className="task" key={v.revision} onClick={()=>run(async()=>{
+            if(!dirty||confirm('Заменить текущий текст и название?')){
+              change(await api('chapters/'+form.id+'/versions/'+v.revision))
+              setMessage('Версия загружена в редактор. Проверьте текст и сохраните изменения.')
+            }
+          })}>{v.saved} · {v.title}</button>)}
+        </details>}
+        </section>
+        {(isChapter||isPost)&&<Release form={form} change={change} items={isPost?[]:items}/>}
+      </form>:needsBook&&!book?<section className="card lead"><h2>Начните с первой книги</h2>
+        <p>Задайте название и количество глав, затем добавьте текст или загрузите DOCX.</p>{create}</section>:
+      tab==='Сводка'?<Dashboard {...{book,items,open,go,add}}/>:
+      tab==='Книги'?<>{create}{books.map(b=><section className="card" key={b.id}>
+        <h2>{b.title}</h2><p>{b.description}</p><div className="actions">
+          <button onClick={()=>edit(b)}>Изменить книгу</button>
+          <button onClick={()=>run(async()=>{await load(b.id);setTab('Главы')})}>Главы →</button></div>
+      </section>)}</>:
+      tab==='Главы'?batch?<Batch items={items} close={()=>setBatch(false)} onSave={payload=>run(async()=>{
+        await api('schedule',{bookId:book.id,...payload});await load(book.id);setMessage('Расписание сохранено.')
+      })}/>:<>
+        <div className="actions">{add||<button onClick={()=>edit(book)}>Изменить количество глав</button>}
+        {items.some(c=>!c.published&&!c.scheduledAt)&&<button onClick={()=>{setMessage('');setBatch(true)}}>Расставить даты подряд</button>}</div>
+        <Listing key={book.id} {...{items,open}}/></>:
+      tab===tabs[3]?<><button className="primary" onClick={()=>edit({...blank,kind:'Новость'})}>+ Новая запись</button>
+        <p>Анонсы вышедших глав появляются в <a href="/news" target="_blank">ленте сайта</a> автоматически.</p>
+        <Listing items={posts} open={open} posts/></>:
+      tab==='Файлы'?<section className="card">
       <h2>Файлы для скачивания</h2><p>После выхода первой главы файлы доступны всем. Обновляйте их вручную.</p>
       {['epub','pdf'].map(fmt=><div className="row line" key={fmt}><strong>{fmt.toUpperCase()} · {data.formats.includes(fmt)?'Загружен':'Нет файла'}</strong>
         <input aria-label={fmt} type="file" accept={'.'+fmt} onChange={e=>{const f=e.target.files[0];if(f)run(()=>fileAction(fmt,f));e.target.value=''}}/>
-        {data.formats.includes(fmt)&&<button onClick={()=>run(()=>fileAction(fmt))}>Удалить</button>}</div>)}</>:<p>Создайте первую книгу, затем добавьте главу.</p>}
-    </>}
+        {data.formats.includes(fmt)&&<button onClick={()=>run(()=>fileAction(fmt))}>Удалить</button>}</div>)}
+      </section>:<form className="card" onSubmit={e=>{e.preventDefault();run(async()=>{
+        await api('settings',settings);setDirty(false);setMessage('Настройки сохранены.')
+      })}}>
+        <label>Имя автора<input required maxLength={120} value={settings.author||''} onChange={e=>{setSettings({...settings,author:e.target.value});setDirty(true)}}/></label>
+        <label>Книга на главной<select value={settings.featured||''} onChange={e=>{setSettings({...settings,featured:+e.target.value||null});setDirty(true)}}>
+          <option value="">Последняя добавленная</option>{books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}
+        </select></label><p>Книга появится после выхода первой главы. Время публикаций московское.</p>
+        <button className="primary">Сохранить настройки</button>
+      </form>}
+    </div>
   </fieldset>
 }
 createRoot(document.getElementById('root')).render(<Admin/>)

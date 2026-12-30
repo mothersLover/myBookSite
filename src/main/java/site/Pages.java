@@ -15,7 +15,7 @@ public class Pages {
     Pages(Library library) { this.library = library; }
 
     @Value("${AUTHOR_NAME:Книги автора}") String author;
-    @ModelAttribute("author") String author() { return author; }
+    @ModelAttribute("author") String author() { return library.settings().map(Settings::author).orElse(author); }
 
     @GetMapping("/login") String login() { return "login"; }
     @GetMapping("/admin") String admin() { return "admin"; }
@@ -23,10 +23,14 @@ public class Pages {
     @GetMapping({"/","/books/{id}"})
     String home(@PathVariable(required=false) Long id, Model model) {
         var books = library.books(false);
-        model.addAttribute("books", books);
+        model.addAttribute("books", books).addAttribute("news",library.news(5));
         if (id == null && books.isEmpty()) return "home";
-        var book = id == null ? books.getFirst() : books.stream().filter(b -> b.id()==id)
-            .findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        Long selected = id == null ? library.settings().map(Settings::featured).orElse(null) : id;
+        var book = books.stream().filter(b -> Objects.equals(b.id(),selected))
+            .findFirst().orElseGet(() -> {
+                if (id != null) throw new ResponseStatusException(NOT_FOUND);
+                return books.getFirst();
+            });
         var items = library.items(book.id(), false);
         if (items.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         var windows = new HashMap<Integer,Item>();
@@ -35,6 +39,18 @@ public class Pages {
             .addAttribute("first",items.getFirst()).addAttribute("last",items.getLast())
             .addAttribute("windows",windows).addAttribute("formats",library.formats(book.id()));
         return "home";
+    }
+
+    @GetMapping("/news")
+    String news(Model model) {
+        model.addAttribute("news",library.news(Integer.MAX_VALUE));
+        return "news";
+    }
+
+    @GetMapping("/news/{id}")
+    String post(@PathVariable long id,Model model) {
+        model.addAttribute("post",library.post(id,false));
+        return "news";
     }
 
     @GetMapping("/read/{id}")

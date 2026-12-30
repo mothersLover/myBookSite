@@ -10,6 +10,7 @@
 </head>
 <body>
 <header><a class="brand" href="/" th:text="${author}"></a>
+<a href="/news">Новости и заметки</a>
 <a href="#books" th:if="${book}">Книги</a>
 <a th:unless="${book}" href="/admin">Кабинет автора</a></header>
 <main>
@@ -40,9 +41,13 @@
 <section class="panel" id="contents">
 <div class="row"><h2>Оглавление</h2>
 <a th:each="fmt : ${formats}" th:href="|/books/${book.id}/download/${fmt}|">Скачать [[${#strings.toUpperCase(fmt)}]]</a></div>
-<a class="line" th:each="c : ${items}" th:href="|/read/${c.id}|">[[${c.position}]]. [[${c.title}]]</a>
+<a class="line" th:each="c : ${items}" th:href="|/read/${c.id}|"><b th:if="${!c.part.isEmpty()}" th:text="${c.part}"></b>[[${c.position}]]. [[${c.title}]]</a>
 <h2 id="books">Книги</h2>
 <a class="line" th:each="b : ${books}" th:href="|/books/${b.id}|" th:text="${b.title}"></a>
 </section></th:block>
+<section class="panel" th:if="${!news.isEmpty()}">
+<div class="row"><h2>Новости и заметки</h2><a href="/news">Все записи</a></div>
+<a class="line" th:each="n : ${news}" th:href="${n.url}"><b th:text="${n.title}"></b>
+[[${n.kind}]] · [[${#temporals.format(n.publishedAt,'dd.MM.yyyy')}]]</a></section>
 </main></body>
 </html>
