@@ -1,5 +1,6 @@
 import mammoth from 'mammoth/mammoth.browser'
 import DOMPurify from 'dompurify'
+import JSZip from 'jszip'
 
 const safeImage=/^data:image\/(?:png|jpeg|webp);base64,/i
 export function clean(html){
@@ -36,7 +37,60 @@ export function asHtml(value){
   return root.innerHTML
 }
 
+// Mammoth retains the list level but loses the marker used for dialogue in Word.
+async function prepareWord(buffer){
+  const zip=await JSZip.loadAsync(buffer).catch(()=>{
+    throw Error('Не удалось открыть DOCX. Проверьте файл и убедитесь, что он не защищён паролем.')
+  })
+  const report={dashItems:0,tracked:false}
+  const part=zip.file('word/document.xml')
+  if(!part)return {buffer,report}
+  const xml=async entry=>new DOMParser().parseFromString(await entry.async('string'),'application/xml')
+  const doc=await xml(part)
+  const ns=doc.documentElement.namespaceURI
+  const nodes=(root,tag)=>Array.from(root.getElementsByTagNameNS(ns,tag))
+  const child=(root,tag)=>root&&Array.from(root.children).find(n=>n.namespaceURI===ns&&n.localName===tag)
+  const attr=(node,key='val')=>node?.getAttributeNS(ns,key)
+  report.tracked=['ins','del','moveFrom','moveTo'].some(tag=>doc.getElementsByTagNameNS(ns,tag).length>0)
+  const numbering=zip.file('word/numbering.xml')
+  if(!numbering)return {buffer,report}
+  const lists=await xml(numbering)
+  const definitions=new Map(nodes(lists,'abstractNum').map(n=>[attr(n,'abstractNumId'),n]))
+  const instances=new Map(nodes(lists,'num').map(n=>[attr(n,'numId'),n]))
+  for(const p of nodes(doc,'p')){
+    const props=child(p,'pPr'),num=child(props,'numPr')
+    if(!num)continue
+    const instance=instances.get(attr(child(num,'numId')))
+    const definition=definitions.get(attr(child(instance,'abstractNumId')))
+    const level=attr(child(num,'ilvl'))||'0'
+    if(!definition||level!=='0'||child(instance,'lvlOverride')?.getElementsByTagNameNS(ns,'lvl').length)continue
+    const rule=nodes(definition,'lvl').find(n=>attr(n,'ilvl')===level)
+    const marker=attr(child(rule,'lvlText'))
+    if(attr(child(rule,'numFmt'))!=='bullet'||!/^[-–—]$/.test(marker))continue
+    const text=nodes(p,'t').filter(n=>{
+      for(let parent=n.parentElement;parent&&parent!==p;parent=parent.parentElement)
+        if(['moveFrom','del'].includes(parent.localName))return false
+      return true
+    }).map(n=>n.textContent).join('').trimStart()
+    if(!text)continue
+    num.remove()
+    if(!/^[-–—]/.test(text)){
+      const run=doc.createElementNS(ns,'w:r'),prefix=doc.createElementNS(ns,'w:t')
+      prefix.textContent=marker+'\u00a0'
+      run.append(prefix)
+      props.after(run)
+    }
+    report.dashItems++
+  }
+  if(report.dashItems){
+    zip.file('word/document.xml',new XMLSerializer().serializeToString(doc))
+    buffer=await zip.generateAsync({type:'arraybuffer'})
+  }
+  return {buffer,report}
+}
+
 export async function readWord(file){
+  const {buffer,report}=await prepareWord(await file.arrayBuffer())
   const alignments={center:'center',right:'right',both:'justify',end:'right'}
   const styleMap=['u => u','strike => s',"p[style-name='Quote'] => blockquote > p:fresh",
     "p[style-name='Цитата'] => blockquote > p:fresh",
@@ -48,12 +102,12 @@ export async function readWord(file){
     }
   }
   let skipped=0
-  const result=await mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()},{
+  const result=await mammoth.convertToHtml({arrayBuffer:buffer},{
     includeEmbeddedStyleMap:false,styleMap,ignoreEmptyParagraphs:false,
     transformDocument:mammoth.transforms.paragraph(p=>{
       const align=alignments[p.alignment]
       const indent=p.indent?.firstLine!=null?(+p.indent.firstLine>0?'yes':'no'):'auto'
-      if((align||indent!=='auto')&&!p.numbering&&!/heading|заголовок|quote|цитата/i.test(p.styleName||p.styleId||''))
+      if((align||indent!=='auto'||p.styleName==='Normal (Web)')&&!p.numbering&&!/heading|заголовок|quote|цитата/i.test(p.styleName||p.styleId||''))
         return {...p,styleName:'Book-'+(align||'left')+'-'+indent}
       return p
     }),
@@ -108,5 +162,5 @@ export async function readWord(file){
   const images=root.querySelectorAll('img').length
   if(!root.textContent.trim()&&!images)throw Error('Не удалось извлечь текст и иллюстрации.')
   if(root.innerHTML.length>12000000)throw Error('Слишком много данных. Уменьшите иллюстрации в Word.')
-  return {body:root.innerHTML,report:{images,notes:root.querySelectorAll('[data-note]').length,warnings}}
+  return {body:root.innerHTML,report:{...report,images,notes:root.querySelectorAll('[data-note]').length,warnings}}
 }

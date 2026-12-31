@@ -150,6 +150,8 @@ function Admin(){
           <input type="file" accept=".docx" onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importWord(f))}}/></label>}
         {isChapter&&report&&<div className="import-report">
           Сносок — {report.notes}, иллюстраций — {report.images}.
+          {report.tracked&&<p>В Word есть отслеживаемые правки. Импортирован итоговый текст без истории изменений. Проверьте исправленные места.</p>}
+          {report.dashItems>0&&<p>Пунктов с дефисом или тире, перенесённых как отдельные абзацы, — {report.dashItems}. Уже набранные знаки сохранены.</p>}
           {report.warnings.length>0&&<details><summary>Проверьте оформление · {report.warnings.length} предупреждений</summary>
             {report.warnings.map(w=><p key={w}>{w}</p>)}</details>}
         </div>}
