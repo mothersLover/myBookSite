@@ -3,9 +3,15 @@
 <head>
 <th:block th:fragment="head">
 <link rel="alternate" type="application/rss+xml" th:title="|${author} · Публикации|" th:href="|${site}/rss.xml|">
-<th:block th:if="${card != null}">
+<th:block th:if="${canonicalPath != null}">
+<link rel="canonical" th:href="${site + canonicalPath}">
+<meta name="description" th:content="${metaDescription}">
+</th:block>
+<th:block th:if="${card != null and canonicalPath == null}">
 <link rel="canonical" th:href="${site + card.path}">
 <meta name="description" th:content="${card.description()}">
+</th:block>
+<th:block th:if="${card != null}">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:site_name" th:content="${profile.siteName()}">
 <meta property="og:type" th:content="${card.kind == 'Видео' ? 'video.other' : 'article'}">

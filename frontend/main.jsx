@@ -164,6 +164,7 @@ function Admin(){
         {isChapter?<ChapterEditor {...{form,change,busy}}/>:isPost?<label>Текст<textarea rows="14" required maxLength={1000000} value={form.body} onChange={e=>change({body:e.target.value})}/></label>:
           <><label>Количество глав по плану<input type="number" min="1" max="2000" required value={form.planned} onChange={e=>change({planned:+e.target.value})}/></label>
           <label>Аннотация<textarea rows="6" maxLength={5000} value={form.description} onChange={e=>change({description:e.target.value})}/></label>
+          <p className="eyebrow">Начало аннотации используется в описании страницы книги для поисковиков.</p>
           <div className="asset-controls">
             <Picker kind="image" label="Выбрать обложку" value={form.cover} choose={f=>change({cover:f?.id||null})}/>
             <Picker kind="video" label="Выбрать трейлер" value={form.trailer} choose={f=>change({trailer:f?.id||null})}/>

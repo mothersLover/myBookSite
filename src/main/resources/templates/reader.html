@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[[${chapter.title}]] · [[${book.title}]]</title>
+<title>Глава [[${chapter.position}]]. [[${chapter.title}]] · [[${book.title}]]</title>
+<meta th:if="${preview}" name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
 

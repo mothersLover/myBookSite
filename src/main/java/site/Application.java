@@ -44,7 +44,7 @@ public class Application {
     private static final String[] PUBLIC = {
         "/", "/books/{id}", "/books/{id}/download/{format}", "/cycles/{id}", "/read/{id}",
         "/news", "/news/{id}", "/videos", "/videos/{id}", "/media/{id}/{variant}",
-        "/cards/{section}/{id}.jpg", "/rss", "/rss.xml",
+        "/cards/{section}/{id}.jpg", "/rss", "/rss.xml", "/sitemap.xml", "/robots.txt",
         "/admin.css", "/site.css", "/*.woff2", "/*.woff", "/square.jpg", "/favicon.ico",
         "/slides.js", "/share.js", "/reader-init.js", "/reader.js", "/resume.js", "/places.js"
     };

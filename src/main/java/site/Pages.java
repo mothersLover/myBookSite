@@ -30,6 +30,16 @@ public class Pages {
     }
     @ModelAttribute("site") String site(){return publications.base;}
 
+    private void metadata(Model model,String path,String description){
+        String text=description.strip().replaceAll("(?U)\\s+"," ");
+        if(text.codePointCount(0,text.length())>200){
+            int cut=text.offsetByCodePoints(0,199);
+            int space=text.lastIndexOf(' ',cut);
+            text=text.substring(0,space>cut*3/4?space:cut).stripTrailing()+"…";
+        }
+        model.addAttribute("canonicalPath",path).addAttribute("metaDescription",text);
+    }
+
     @GetMapping("/login") String login() { return "login"; }
     @GetMapping("/admin") String admin() { return "admin"; }
 
@@ -39,13 +49,24 @@ public class Pages {
         model.addAttribute("cycles",catalog);
         var books = library.books(false);
         model.addAttribute("books", books).addAttribute("news",library.news(5));
-        if (id == null && books.isEmpty()) return "home";
-        Long selected = id == null ? library.settings().map(Settings::featured).orElse(null) : id;
+        var profile=(Settings)model.getAttribute("profile");
+        if(id==null){
+            metadata(model,"/",profile.bio().isBlank()
+                ?"Книги, новые главы, новости и видео. Автор — "+profile.author()+".":profile.bio());
+            if(books.isEmpty())return "home";
+        }
+        Long selected = id == null ? profile.featured() : id;
         var book = books.stream().filter(b -> Objects.equals(b.id(),selected))
             .findFirst().orElseGet(() -> {
                 if (id != null) throw new ResponseStatusException(NOT_FOUND);
                 return books.getFirst();
             });
+        if(id!=null){
+            String title="«"+book.title()+"» · "+profile.author();
+            model.addAttribute("pageTitle",title);
+            metadata(model,"/books/"+book.id(),book.description().isBlank()
+                ?title+". Читать книгу онлайн бесплатно, выбрать главу в оглавлении.":book.description());
+        }
         catalog.stream().filter(c->c.volumes().stream().anyMatch(v->v.bookId()==book.id()))
             .findFirst().ifPresent(c->model.addAttribute("cycle",c));
         model.addAttribute("slides",galleries.images(book.id()))
@@ -67,6 +88,9 @@ public class Pages {
         var cycle=cycles.list(false).stream().filter(c->c.series().id()==id)
             .findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         model.addAttribute("cycle",cycle);
+        var series=cycle.series();
+        metadata(model,"/cycles/"+series.id(),series.description().isBlank()
+            ?"Книжный цикл «"+series.title()+"». Порядок чтения и доступные главы.":series.description());
         var selected=cycle.volumes().stream().filter(v->v.released()>0 && (book==null || v.bookId()==book))
             .findFirst();
         if(selected.isEmpty()){
@@ -85,6 +109,7 @@ public class Pages {
 
     @GetMapping("/videos")
     String videos(Model model){
+        metadata(model,"/videos","Видео и трейлеры к книгам. Автор — "+model.getAttribute("author")+".");
         model.addAttribute("videos",media.videos());
         return "videos";
     }
@@ -99,6 +124,7 @@ public class Pages {
 
     @GetMapping("/news")
     String news(Model model) {
+        metadata(model,"/news","Новости, заметки и анонсы новых глав. Автор — "+model.getAttribute("author")+".");
         model.addAttribute("news",library.news(Integer.MAX_VALUE));
         return "news";
     }
@@ -114,7 +140,10 @@ public class Pages {
     @GetMapping("/read/{id}")
     String read(@PathVariable long id, Model model) {
         var chapter = library.chapter(id,false);
-        model.addAttribute("card",publications.get("/read/"+id));
+        var card=publications.get("/read/"+id);
+        model.addAttribute("card",card);
+        metadata(model,card.path(),chapter.teaser().isBlank()
+            ?card.headline()+". Читать онлайн бесплатно.":chapter.teaser());
         for (var item : library.items(chapter.bookId(),false)) {
             if (item.position()<chapter.position()) model.addAttribute("prev",item);
             if (item.position()>chapter.position()) {

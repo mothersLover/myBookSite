@@ -3,8 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title th:text="${profile.siteName()}"></title>
-<meta name="description" th:if="${!profile.bio.isEmpty()}" th:content="${profile.bio}">
+<title th:text="${pageTitle != null ? pageTitle : profile.siteName()}"></title>
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
 

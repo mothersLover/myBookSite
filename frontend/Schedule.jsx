@@ -50,7 +50,7 @@ export function Release({form,change,items}){
       <textarea rows="4" maxLength={300} placeholder={form.bookId?'По умолчанию — книга и номер главы':'По умолчанию — начало записи'}
         value={form.teaser||''} onChange={e=>change({teaser:e.target.value})}/>
     </label>
-    <p>RSS, Telegram и ВКонтакте · {form.teaser?.length||0}/300</p>
+    <p>Описание для поиска, RSS, Telegram и ВКонтакте · {form.teaser?.length||0}/300</p>
     {form.published&&<p><a href={'/cards/'+(form.bookId?'read':'news')+'/'+form.id+'.jpg'} target="_blank" rel="noopener">Картинка опубликованной ссылки ↗</a></p>}
     <label>Когда выпустить
       <select value={form.mode} onChange={e=>change({mode:e.target.value,scheduledAt:form.scheduledAt||tomorrow()})}>
