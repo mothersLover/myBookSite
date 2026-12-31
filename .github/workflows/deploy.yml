@@ -1,0 +1,34 @@
+name: Deploy kuzbook.ru
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kuzbook-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Deploy exact main revision and wait for server checks
+        env:
+          DEPLOY_KEY: ${{ secrets.KUZBOOK_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          unset DEPLOY_KEY
+          echo '91.84.116.37 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK/dIS+Q2DE5A2fX33dWMgZP6yA4Z0JeueIMvJSoMyCD' > "$dir/hosts"
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/hosts" -o ServerAliveInterval=20 -o ConnectTimeout=20 \
+            -i "$dir/key" kuzbook-ci@91.84.116.37 "$GITHUB_SHA"

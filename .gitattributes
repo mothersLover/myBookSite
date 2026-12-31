@@ -1,0 +1,4 @@
+/deploy/*.py text eol=lf
+/deploy/ssh-gate text eol=lf
+/deploy/trigger text eol=lf
+/.github/workflows/*.yml text eol=lf

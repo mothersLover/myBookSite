@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+IFS= read -r sha
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || exit 64
+echo "Deploying $sha"
+if systemd-run --wait --collect --quiet --unit=kuzbook-deploy --property=UMask=0077 /usr/bin/python3 -I /usr/local/lib/kuzbook/deploy.py "$sha"; then
+  echo 'Release verified'
+else
+  echo 'Deployment failed. Check journalctl -u kuzbook-deploy on the VPS.' >&2
+  exit 1
+fi
