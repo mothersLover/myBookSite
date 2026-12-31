@@ -102,15 +102,18 @@
 
 ## Проверка планировщика
 
-Для тестов используйте отдельное окружение. Сценарий создаёт пробные данные и ждёт публикации до 95 секунд. Нужен Python 3 с переменной окружения ADMIN_PASSWORD, совпадающей с паролем тестового приложения.
+Для тестов используйте отдельное окружение. Нужны Docker Compose, Python 3 и свободный порт 18081. Первый сценарий создаёт черновики, проверяет конфликты и ждёт реального выпуска до 95 секунд. Второй останавливает только тестовое приложение на время выпуска, запускает его дважды и проверяет даты, анонсы и уникальность записей RSS. Запускайте сценарии последовательно.
 
 ```powershell
 $env:PORT=18081
-docker compose -p mybooktest up -d --build
+$env:PUBLIC_URL='http://127.0.0.1:18081'
+$env:ADMIN_PASSWORD=[guid]::NewGuid().ToString()
+docker compose -p booksreleasecheck up -d --build
 # После запуска приложения
-python tests/publication.py
-docker compose -p mybooktest down
-Remove-Item Env:PORT
+python -B tests/publication.py
+python -B tests/release_recovery.py
+docker compose -p booksreleasecheck down
+Remove-Item Env:PORT,Env:PUBLIC_URL,Env:ADMIN_PASSWORD
 ```
 
 ## Настройки сайта и соцсети
