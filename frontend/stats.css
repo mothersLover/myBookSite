@@ -1,0 +1,10 @@
+.statistics .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px;margin:20px 0}
+.statistics .metrics .card{margin:0;padding:18px}
+.statistics strong{font-size:1.55rem;font-weight:500;display:block;margin-top:8px}
+.statistics .trend{max-height:330px;overflow:auto}
+.statistics .trend>div{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.statistics .bars i{display:block;background:#28675a;height:9px;border-radius:4px}
+.statistics .bars i+i{background:#ce945a;margin-top:3px}
+.statistics .statLine{padding:14px 0;border-top:1px solid #ccd3d0;overflow-wrap:anywhere}
+.statistics progress{width:100%;accent-color:#28675a}
+.statistics small{display:block;margin-top:10px}

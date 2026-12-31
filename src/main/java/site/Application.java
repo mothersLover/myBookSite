@@ -27,7 +27,9 @@ public class Application {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(auth -> auth
+        return http.csrf(csrf -> csrf.ignoringRequestMatchers("/visit"))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.POST,"/visit").permitAll()
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/admin", "/admin/**", "/admin.js").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, PUBLIC).permitAll()
@@ -46,6 +48,6 @@ public class Application {
         "/news", "/news/{id}", "/videos", "/videos/{id}", "/media/{id}/{variant}",
         "/cards/{section}/{id}.jpg", "/rss", "/rss.xml", "/sitemap.xml", "/robots.txt",
         "/admin.css", "/site.css", "/*.woff2", "/*.woff", "/square.jpg", "/favicon.ico",
-        "/slides.js", "/share.js", "/reader-init.js", "/reader.js", "/resume.js", "/places.js"
+        "/slides.js", "/share.js", "/reader-init.js", "/reader.js", "/resume.js", "/places.js", "/stats.js"
     };
 }

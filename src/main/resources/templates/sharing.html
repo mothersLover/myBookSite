@@ -2,6 +2,7 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
 <th:block th:fragment="head">
+<script th:unless="${preview == true}" defer src="/stats.js"></script>
 <script th:unless="${preview == true}" type="application/ld+json" th:utext="${schema.json()}"></script>
 <link rel="alternate" type="application/rss+xml" th:title="|${author} · Публикации|" th:href="|${site}/rss.xml|">
 <th:block th:if="${canonicalPath != null}">
@@ -40,6 +41,9 @@
 </th:block>
 </th:block>
 <a href="/rss.xml">RSS-лента</a>
+<details hidden id="stats-options"><summary>Статистика чтения</summary>
+<p>Сайт считает посещения, открытия глав, время чтения, запуски видео и нажатия на скачивание по случайному коду браузера. События хранятся до года. Закладки работают независимо.</p>
+<label><input type="checkbox" id="stats-enabled"> Участвовать в статистике</label></details>
 <script src="/share.js" defer></script>
 </div>
 <footer class="author-footer" id="author" th:if="${!profile.bio.isEmpty() or !profile.email.isEmpty() or !socialLinks.isEmpty()}">

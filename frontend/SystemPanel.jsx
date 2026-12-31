@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react'
 import {api} from './api'
 import './system.css'
 
-const labels={manual:'Ручная',daily:'Ежедневная',safety:'Перед восстановлением'}
+const labels={manual:'Ручная',daily:'Ежедневная',safety:'Страховочная'}
 function size(bytes){
   const i=Math.min(4,Math.max(0,Math.floor(Math.log2(bytes||1)/10)))
   return (bytes/1024**i).toLocaleString('ru',{maximumFractionDigits:1})+' '+['Б','КБ','МБ','ГБ','ТБ'][i]
@@ -49,7 +49,7 @@ export function SystemPanel({dirty,setDirty}){
       await api('system/'+path,params)
       if(path==='schedule')setDirty(false)
       setNotice(message);setUpdate(n=>n+1)
-    }catch(e){setNotice('Не удалось выполнить действие. Обновите страницу и повторите попытку.')}
+    }catch(e){setNotice(path==='disk'?'Не удалось подключить Диск. Проверьте токен и доступ к папке приложения.':e.message)}
     finally{setBusy(false)}
   }
   function change(patch){setDirty(true);setForm({...form,...patch});setNotice('')}
@@ -62,14 +62,28 @@ export function SystemPanel({dirty,setDirty}){
   const {copies,files,backups,schedule,job}=data
   const shared=files.total===backups.total&&Math.abs(files.free-backups.free)<1024**2
   return <fieldset className="system" disabled={busy||!!job}>
-    <div role="status">{error||data.error||(job?(job==='restore'?'Идёт восстановление сайта…':'Создаём архив…'):notice)}</div>
+    <div role="status">{error||(job?(job==='upload'?'Отправляем архив на Яндекс Диск…':job==='restore'?'Идёт восстановление сайта…':'Создаём архив…'):notice||data.error)}</div>
     <section className="card lead">
       <div className="row"><h2>Резервные копии</h2>
         <button className="primary" onClick={()=>action('backup')}>Создать копию</button></div>
       <p>{copies.length?'Последняя копия · '+date(copies[0].created)+' МСК':'Копий пока нет'}</p>
       База сайта, книги, иллюстрации и видео сохраняются в ZIP. Пока создаётся копия, сайт доступен для чтения.
-      <p className="eyebrow">Архивы хранятся локально в Docker. Скачивайте их на другой диск. Внутри есть неопубликованные материалы.</p>
+      <p className="eyebrow">{data.connected?'Ручные копии сохраняются на сервере и отправляются на Яндекс Диск.':'Копии сохраняются только на сервере. Подключите Яндекс Диск ниже.'} Внутри есть неопубликованные материалы.</p>
       {data.restored&&<div>Последнее восстановление · {date(data.restored)} МСК</div>}
+    </section>
+    <section className="card">
+      <div className="row"><h2>Яндекс Диск</h2><b>{data.connected?'Подключён':'Не подключён'}</b></div>
+      <p>Кнопка «Создать копию» отправляет ZIP в папку приложения. Ежедневные и страховочные копии остаются на сервере. Удаление локальной копии не затрагивает Диск.</p>
+      <details><summary>{data.connected?'Сменить токен':'Подключить Диск'}</summary>
+        <p>Создайте приложение в <a href="https://oauth.yandex.ru/" target="_blank" rel="noreferrer">Яндекс OAuth</a> с правом «Доступ к папке приложения на Диске» (cloud_api:disk.app_folder). Получите токен для своего аккаунта. Токен хранится на сервере отдельно от ZIP.</p>
+        <form onSubmit={e=>{e.preventDefault();const input=e.target.elements.token
+          if(input.value.trim())action('disk',{token:input.value.trim()},'Яндекс Диск подключён.')
+          input.value=''}}>
+          <label>OAuth-токен<input name="token" type="password" autoComplete="off" required maxLength={2048}/></label>
+          <button>Проверить и сохранить</button>
+        </form>
+      </details>
+      {data.connected&&<button onClick={()=>confirm('Отключить Яндекс Диск и удалить токен с сервера?')&&action('disk',{token:''},'Диск отключён.')}>Отключить Диск</button>}
     </section>
     <div className="columns">
       <Disk title={shared?'Диск Docker':'Файлы сайта'} disk={files}/>
@@ -93,7 +107,9 @@ export function SystemPanel({dirty,setDirty}){
     </form>
     <section className="card"><h2>История копий</h2>
       {copies.map(c=><div className="row backup" key={c.name}>
-        <div><b>{date(c.created)} МСК</b><div>{labels[c.type]} · {size(c.size)}</div></div>
+        <div><b>{date(c.created)} МСК</b><div>{labels[c.type]} · {size(c.size)}</div>
+          {c.uploaded&&<div>Отправлено на Яндекс Диск ✓</div>}</div>
+        {data.connected&&<button onClick={()=>action('upload',{name:c.name})}>{c.uploaded?'Отправить повторно':'На Яндекс Диск'}</button>}
         <a href={'/admin/api/system/download/'+c.name} download>Скачать ZIP</a>
         <button disabled={dirty} onClick={()=>restore(c)}>Восстановить</button>
         <button className="link" onClick={()=>confirm('Удалить архив от '+date(c.created)+' МСК без возможности отмены?')&&action('delete',{name:c.name})}>Удалить</button>

@@ -17,23 +17,26 @@ import static site.SiteArchive.*;
 @RequestMapping("/admin/api/system")
 class SystemApi {
     record Schedule(boolean enabled,String time,int keep,LocalDateTime next) {}
-    record Copy(String name,long size,long created,String type) {}
+    record Copy(String name,long size,long created,String type,boolean uploaded) {}
+    record Credentials(String token) {}
     record Disk(long total,long free) {}
     record Action(String name,String confirmation) {}
     record Status(Schedule schedule,List<Copy> copies,Disk backups,Disk files,String job,String error,
-                  LocalDateTime restored) {}
+                  LocalDateTime restored,boolean connected) {}
 
     private static final ZoneId MOSCOW=ZoneId.of("Europe/Moscow");
     private static final Path CONFIG=ROOT.resolve("schedule.json"), LAST=ROOT.resolve("restored");
     private final ObjectMapper json;
     private final SiteArchive archive;
     private final Maintenance maintenance;
+    private final YandexDisk cloud;
     private Schedule schedule;
     private String job="",error="";
     private LocalDateTime restored;
     private Instant retry=Instant.MIN;
 
-    SystemApi(ObjectMapper json,SiteArchive archive,Maintenance maintenance) throws IOException {
+    SystemApi(ObjectMapper json,SiteArchive archive,Maintenance maintenance,YandexDisk cloud) throws IOException {
+        this.cloud=cloud;
         this.json=json;
         this.archive=archive;
         this.maintenance=maintenance;
@@ -50,7 +53,7 @@ class SystemApi {
                 var name=p.getFileName().toString();
                 if(!NAME.matcher(name).matches()||!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)) continue;
                 var parts=name.split("-");
-                list.add(new Copy(name,Files.size(p),Long.parseLong(parts[1]),parts[0]));
+                list.add(new Copy(name,Files.size(p),Long.parseLong(parts[1]),parts[0],cloud.copied(name)));
             }
         }
         list.sort(Comparator.comparingLong(Copy::created).reversed());
@@ -64,7 +67,40 @@ class SystemApi {
 
     @GetMapping("/status")
     synchronized Status status() throws IOException {
-        return new Status(schedule,copies(),disk(ROOT),disk(FILES),job,error,restored);
+        return new Status(schedule,copies(),disk(ROOT),disk(FILES),job,error,restored,cloud.connected());
+    }
+
+    @PostMapping("/disk")
+    synchronized boolean diskToken(@RequestBody Credentials credentials) {
+        idle();
+        try {
+            cloud.configure(Objects.requireNonNull(credentials.token()));
+            error="";
+            return true;
+        } catch(Exception e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Проверьте токен и доступ к папке приложения.");
+        }
+    }
+
+    @PostMapping("/upload")
+    synchronized boolean upload(@RequestBody Action action) {
+        idle();
+        if(!cloud.connected())throw new ResponseStatusException(HttpStatus.CONFLICT);
+        var file=find(action.name());
+        job="upload";
+        error="";
+        Thread.startVirtualThread(()->{
+            try {send(file);}
+            finally {synchronized(this){job="";}}
+        });
+        return true;
+    }
+
+    private void send(Path file){
+        try {cloud.upload(file);}
+        catch(Exception e){
+            synchronized(this){error="Локальная копия сохранена. Загрузка на Яндекс Диск не подтверждена. Проверьте токен и свободное место, затем повторите отправку.";}
+        }
     }
 
     private void idle() {
@@ -119,6 +155,7 @@ class SystemApi {
     synchronized boolean delete(@RequestBody Action action) throws IOException {
         idle();
         Files.delete(find(action.name()));
+        Files.deleteIfExists(YandexDisk.marker(action.name()));
         return true;
     }
 
@@ -158,8 +195,13 @@ class SystemApi {
                     Files.writeString(LAST,restored.toString());
                 }
             } else {
-                archive.create(type);
+                var file=archive.create(type);
                 if(type.equals("daily")) rotate();
+                if(type.equals("manual")&&cloud.connected()){
+                    synchronized(this){job="upload";}
+                    edits.unlock();
+                    send(file);
+                }
             }
         } catch(Exception e) {
             LoggerFactory.getLogger(SystemApi.class).error("Backup operation failed: "+type,e);
@@ -171,7 +213,7 @@ class SystemApi {
             }
         } finally {
             if(restore) traffic.unlock();
-            edits.unlock();
+            if(edits.isHeldByCurrentThread())edits.unlock();
             synchronized(this) { job=""; }
         }
     }

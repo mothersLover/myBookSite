@@ -65,7 +65,7 @@ class SiteArchive {
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    void create(String type) throws Exception {
+    Path create(String type) throws Exception {
         Path dump=ROOT.resolve(".database"), tmp=ROOT.resolve(".partial");
         try {
             var assets=objects();
@@ -87,7 +87,7 @@ class SiteArchive {
                 for(String name:assets) add(zip,"files/"+name,FILES.resolve(name));
             }
             String name=type+"-"+System.currentTimeMillis()+"-"+hash(digest)+".zip";
-            Files.move(tmp,ROOT.resolve(name),StandardCopyOption.ATOMIC_MOVE);
+            return Files.move(tmp,ROOT.resolve(name),StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(tmp);
             Files.deleteIfExists(dump);

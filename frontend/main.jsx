@@ -16,9 +16,10 @@ import {Cycles} from './Cycles'
 import {api} from './api'
 import {Media,Picker} from './Media'
 import {SystemPanel} from './SystemPanel'
+import {Statistics} from './Statistics'
 import {Settings} from './Settings'
 
-const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Настройки','Система']
+const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Статистика','Настройки','Система']
 const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
 
 function Admin(){
@@ -183,6 +184,7 @@ function Admin(){
         {(isChapter||isPost)&&<Release form={form} change={change} items={isPost?[]:items}/>}
       </form>:needsBook&&!book&&tab!=='Файлы'?<section className="card lead"><h2>Начните с первой книги</h2>
         <p>Задайте название и количество глав, затем добавьте текст или загрузите DOCX.</p>{create}</section>:
+      tab==='Статистика'?<Statistics/>:
       tab==='Система'?<SystemPanel {...{dirty,setDirty}}/>:
       tab==='Сводка'?<Dashboard {...{book,items,open,go,add}}/>:
       tab==='Главная'?<Homepage {...{books,settings,dirty,setDirty,run}} notify={setMessage} reload={()=>load(book?.id)}/>:
