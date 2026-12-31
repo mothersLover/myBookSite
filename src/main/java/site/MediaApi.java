@@ -1,7 +1,7 @@
 package site;
 
 import java.io.IOException;
-import java.security.Principal;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
@@ -94,8 +94,8 @@ public class MediaApi {
     }
 
     @GetMapping("/media/{id}/{variant:thumb|display|stream|original}")
-    ResponseEntity<FileSystemResource> serve(@PathVariable UUID id,@PathVariable String variant,Principal principal){
-        boolean admin=principal!=null;
+    ResponseEntity<FileSystemResource> serve(@PathVariable UUID id,@PathVariable String variant,HttpServletRequest request){
+        boolean admin=request.isUserInRole("ADMIN");
         Asset asset=library.find(id,admin);
         if(asset==null)throw new ResponseStatusException(NOT_FOUND);
         var builder=ResponseEntity.ok().cacheControl(CacheControl.noStore());

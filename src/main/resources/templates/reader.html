@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script th:unless="${preview}">if ('scrollRestoration' in history) history.scrollRestoration='manual'</script>
 <title>[[${chapter.title}]] · [[${book.title}]]</title>
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/site.css">
@@ -11,7 +10,7 @@
 <th:block th:replace="~{sharing :: head}"></th:block>
 </head>
 <body class="reader">
-<script>try{if(localStorage.getItem('night')==='true')document.body.classList.add('night')}catch{}</script>
+<script src="/reader-init.js" th:attr="data-preview=${preview}"></script>
 <header>
 <a th:href="${preview ? '/admin' : '/books/'+book.id+'#contents'}" th:text="${preview ? 'Предпросмотр' : 'Оглавление'}"></a>
 <span class="reading-progress">Прочитано <span id="progress">0%</span></span>
