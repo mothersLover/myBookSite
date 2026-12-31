@@ -25,9 +25,12 @@ public class Pages {
 
     @ModelAttribute void profile(Model model){
         var profile=publications.profile();
+        var links=library.links(false);
         model.addAttribute("profile",profile).addAttribute("author",profile.author())
-            .addAttribute("socialLinks",library.links(false));
+            .addAttribute("socialLinks",links)
+            .addAttribute("schema",new StructuredData(publications.base,profile,links));
     }
+    private StructuredData schema(Model model){return (StructuredData)model.getAttribute("schema");}
     @ModelAttribute("site") String site(){return publications.base;}
 
     private void metadata(Model model,String path,String description){
@@ -67,14 +70,19 @@ public class Pages {
             metadata(model,"/books/"+book.id(),book.description().isBlank()
                 ?title+". Читать книгу онлайн бесплатно, выбрать главу в оглавлении.":book.description());
         }
-        catalog.stream().filter(c->c.volumes().stream().anyMatch(v->v.bookId()==book.id()))
-            .findFirst().ifPresent(c->model.addAttribute("cycle",c));
-        model.addAttribute("slides",galleries.images(book.id()))
+        var cycle=catalog.stream().filter(c->c.volumes().stream().anyMatch(v->v.bookId()==book.id()))
+            .findFirst().orElse(null);
+        if(cycle!=null)model.addAttribute("cycle",cycle);
+        var slides=galleries.images(book.id());
+        var cover=media.find(book.cover(),false);
+        var trailer=media.find(book.trailer(),false);
+        model.addAttribute("slides",slides)
             .addAttribute("seconds",galleries.seconds(book.id()));
-        model.addAttribute("cover",media.find(book.cover(),false))
-            .addAttribute("trailer",media.find(book.trailer(),false));
+        model.addAttribute("cover",cover).addAttribute("trailer",trailer);
         var items = library.items(book.id(), false);
         if (items.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
+        schema(model).catalog(book,cycle==null?null:cycle.series(),id==null,items,
+            slides.isEmpty()?cover:slides.getFirst(),trailer);
         var windows = new HashMap<Integer,Item>();
         items.forEach(item -> windows.put(item.position(), item));
         model.addAttribute("book",book).addAttribute("items",items)
@@ -89,6 +97,7 @@ public class Pages {
             .findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         model.addAttribute("cycle",cycle);
         var series=cycle.series();
+        schema(model).series(series);
         metadata(model,"/cycles/"+series.id(),series.description().isBlank()
             ?"Книжный цикл «"+series.title()+"». Порядок чтения и доступные главы.":series.description());
         var selected=cycle.volumes().stream().filter(v->v.released()>0 && (book==null || v.bookId()==book))
@@ -110,7 +119,10 @@ public class Pages {
     @GetMapping("/videos")
     String videos(Model model){
         metadata(model,"/videos","Видео и трейлеры к книгам. Автор — "+model.getAttribute("author")+".");
-        model.addAttribute("videos",media.videos());
+        var videos=media.videos();
+        model.addAttribute("videos",videos);
+        schema(model).crumb("/videos","Видео");
+        videos.forEach(schema(model)::video);
         return "videos";
     }
 
@@ -119,11 +131,15 @@ public class Pages {
         var video=media.find(id,false);
         if(video==null||video.listedAt()==null)throw new ResponseStatusException(NOT_FOUND);
         model.addAttribute("video",video).addAttribute("card",publications.get("/videos/"+id));
+        schema(model).crumb("/videos","Видео");
+        schema(model).crumb("/videos/"+id,video.title());
+        schema(model).video(video);
         return "videos";
     }
 
     @GetMapping("/news")
     String news(Model model) {
+        schema(model).crumb("/news","Новости и заметки");
         metadata(model,"/news","Новости, заметки и анонсы новых глав. Автор — "+model.getAttribute("author")+".");
         model.addAttribute("news",library.news(Integer.MAX_VALUE));
         return "news";
@@ -133,7 +149,11 @@ public class Pages {
     String post(@PathVariable long id,Model model) {
         var post=library.post(id,false);
         model.addAttribute("card",publications.get("/news/"+id));
-        model.addAttribute("post",post).addAttribute("attachment",media.find(post.attachment(),false));
+        var attachment=media.find(post.attachment(),false);
+        model.addAttribute("post",post).addAttribute("attachment",attachment);
+        schema(model).crumb("/news","Новости и заметки");
+        schema(model).crumb("/news/"+id,post.title());
+        if(attachment!=null&&attachment.kind().equals("video"))schema(model).video(attachment);
         return "news";
     }
 
@@ -173,8 +193,10 @@ public class Pages {
     }
 
     private String render(Chapter chapter, Model model, boolean preview) {
+        var book=library.book(chapter.bookId());
+        if(!preview)schema(model).chapter(book,(Cycles.Series)model.getAttribute("series"),chapter);
         model.addAttribute("preview",preview).addAttribute("chapter",chapter)
-            .addAttribute("book",library.book(chapter.bookId()))
+            .addAttribute("book",book)
             .addAttribute("illustrated",media.illustrate(chapter,preview))
             .addAttribute("paragraphs",chapter.rich()?List.of():chapter.body().lines().map(String::strip)
                 .filter(s -> !s.isEmpty()).toList());

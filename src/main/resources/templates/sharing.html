@@ -2,6 +2,7 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
 <th:block th:fragment="head">
+<script th:unless="${preview == true}" type="application/ld+json" th:utext="${schema.json()}"></script>
 <link rel="alternate" type="application/rss+xml" th:title="|${author} · Публикации|" th:href="|${site}/rss.xml|">
 <th:block th:if="${canonicalPath != null}">
 <link rel="canonical" th:href="${site + canonicalPath}">
