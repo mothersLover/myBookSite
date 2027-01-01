@@ -13,9 +13,10 @@ function Thumb({item}){
     <img alt="" loading="lazy" src={url(item)}/>
 }
 
-function Cards({items,select}){
+function Cards({items,select,checked}){
   return <div className="tiles">{items.map(item=>
-    <button type="button" className="tile" key={item.id} data-id={item.id} onClick={()=>select(item)}>
+    <button type="button" className="tile" key={item.id} data-id={item.id} aria-pressed={checked?.includes(item.id)} onClick={()=>select(item)}>
+      {checked?.includes(item.id)&&<b>✓ {checked.indexOf(item.id)+1}</b>}
       <Thumb item={item}/>
       <strong>{item.title}</strong>
       <span>{item.kind==='video'?'▶ ':''}{item.listedAt?'В разделе «Видео»':item.visible?'Для читателей':'Только я'} · {size(item.bytes)}</span>
@@ -64,7 +65,7 @@ export function Details({initial,close,update,remove}){
         <h3>Где используется</h3>
         {used.length?used.map((label,i)=><p key={i}>{label}</p>):<p>Пока нет привязок.</p>}
       </section>
-      <form onSubmit={e=>{e.preventDefault();send(false)}}>
+      <form onSubmit={e=>{e.preventDefault();e.stopPropagation();send(false)}}>
         <fieldset disabled={busy}>
           {field('title','Название',true)}
           {field('description','Описание',visual&&file.visible)}
@@ -88,7 +89,7 @@ export function Details({initial,close,update,remove}){
   </dialog>,document.body)
 }
 
-export function Media({kind,pick}){
+export function Media({kind,pick,checked}){
   const [files,setFiles]=useState([]),[selected,setSelected]=useState(null)
   const [query,setQuery]=useState(''),[type,setType]=useState(kind||''),[visibility,setVisibility]=useState('')
   const [status,setStatus]=useState('Загрузка…'),[busy,setBusy]=useState(false)
@@ -178,10 +179,56 @@ export function Media({kind,pick}){
       <select aria-label="Доступ" value={visibility} onChange={e=>setVisibility(e.target.value)}>
         <option value="">Любой доступ</option><option value="private">Только я</option><option value="public">Для читателей</option></select>
     </div>
-    {pick&&<p>Выберите файл для вставки. Личные файлы будут скрыты на сайте.</p>}
-    {filtered.length?<Cards items={filtered} select={pick||setSelected}/>:<p>{files.length?'Нет подходящих файлов.':'Медиатека пока пуста.'}</p>}
+    {pick&&<p>{checked?'Отметьте файлы в нужном порядке.':'Выберите файл для вставки.'} Личные файлы будут скрыты на сайте.</p>}
+    {filtered.length?<Cards items={filtered} select={pick||setSelected} checked={checked}/>:<p>{files.length?'Нет подходящих файлов.':'Медиатека пока пуста.'}</p>}
     {selected&&<Details initial={selected} close={()=>setSelected(null)} update={asset=>{update(asset);setStatus('Сведения сохранены.')}}
       remove={id=>{setFiles(files.filter(f=>f.id!==id));setStatus('Файл удалён.')}}/>}
+  </section>
+}
+
+export function Attachments({value=[],choose}){
+  const ref=useRef()
+  const [details,setDetails]=useState(null)
+  const [picked,setPicked]=useState(null),[files,setFiles]=useState([]),[error,setError]=useState('')
+  const open=picked!==null
+  useEffect(()=>{
+    if(open){ref.current.showModal();return}
+    let active=true
+    api('media').then(list=>{if(active){setFiles(list);setError('')}}).catch(e=>{if(active)setError(e.message)})
+    return ()=>{active=false}
+  },[open])
+  function move(i,offset){
+    const list=value.slice()
+    list.splice(i+offset,0,list.splice(i,1)[0])
+    choose(list)
+  }
+  function toggle(file){
+    setPicked(list=>list.includes(file.id)?list.filter(id=>id!==file.id):[...list,file.id])
+  }
+  return <section className="post-files">
+    <div className="row"><b>Вложения · {value.length}</b><button type="button" onClick={()=>setPicked(value)}>Выбрать файлы</button></div>
+    <p>Первое открытое изображение или видео станет обложкой анонса. Личные файлы читатели не увидят.</p>
+    {error&&<p role="alert">{error}</p>}
+    {value.map((id,i)=>{
+      const file=files.find(f=>f.id===id)
+      return <div key={id} className="chosen">
+        {file&&<Thumb item={file}/>}
+        <span>{i+1}. {file?.title||'Файл'}{file&&!file.visible?' · Только я':''}</span>
+        {file&&<button type="button" onClick={()=>setDetails(file)}>Доступ и подпись</button>}
+        <button type="button" aria-label={'Вверх '+(i+1)} disabled={!i} onClick={()=>move(i,-1)}>↑</button>
+        <button type="button" aria-label={'Вниз '+(i+1)} disabled={i===value.length-1} onClick={()=>move(i,1)}>↓</button>
+        <button type="button" onClick={()=>choose(value.filter(v=>v!==id))}>Убрать</button>
+      </div>
+    })}
+    {details&&<Details initial={details} close={()=>setDetails(null)}
+      update={file=>setFiles(list=>list.map(f=>f.id===file.id?file:f))}/>}
+    {open&&createPortal(<dialog className="media-dialog" ref={ref} onCancel={()=>setPicked(null)}>
+      <div className="row attachment-header"><h2>Вложения</h2>
+        <button type="button" onClick={()=>setPicked(null)}>Отмена</button>
+        <button type="button" className="primary" onClick={()=>{choose(picked);setPicked(null)}}>Готово · {picked.length}</button>
+      </div>
+      <Media pick={toggle} checked={picked}/>
+    </dialog>,document.body)}
   </section>
 }
 

@@ -1,0 +1,8 @@
+.social .category{display:flex;gap:10px;align-items:center;margin:10px 0}
+.social .category input{width:auto;margin:0}
+.social .actions{margin-top:20px}
+.social .columns{align-items:stretch}
+.social .columns .card{min-width:0;margin:0}
+.social [role=alert]{color:#923e1b}
+.social .delivery{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:16px;border-top:1px solid #ccd3d0;padding:16px 0;overflow-wrap:anywhere}
+@media(max-width:760px){.social .delivery{display:block}.social .delivery>div{margin-bottom:10px}}

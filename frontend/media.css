@@ -1,6 +1,10 @@
 .media-library .dropzone,.media-library .filters,.chosen{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
 .media-library .dropzone{background:#f2f4f3;border:2px dashed #9ba6ab;padding:24px;justify-content:space-between}
 .media-library .dropzone input[hidden]{display:none}
+.media-library .tile[aria-pressed=true]{outline:3px solid #28675a;background:#e8f4ec}
+.post-files .chosen span{min-width:0;flex:1 1 130px;overflow-wrap:anywhere}
+.post-files .chosen{padding:10px 0;border-top:1px solid #ccd3d0}
+.attachment-header{position:sticky;top:0;background:white;z-index:2;padding:8px 0}
 .video-queue{background:#f2f4f3;padding:16px;margin:12px 0}
 .video-queue .row{padding:10px 0;border-top:1px solid #ccd3d0}
 .video-queue .row>div{flex:1 1 235px;min-width:0;overflow-wrap:anywhere}

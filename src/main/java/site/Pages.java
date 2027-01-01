@@ -149,11 +149,11 @@ public class Pages {
     String post(@PathVariable long id,Model model) {
         var post=library.post(id,false);
         model.addAttribute("card",publications.get("/news/"+id));
-        var attachment=media.find(post.attachment(),false);
-        model.addAttribute("post",post).addAttribute("attachment",attachment);
+        var attachments=media.attachments(id);
+        model.addAttribute("post",post).addAttribute("attachments",attachments);
         schema(model).crumb("/news","Новости и заметки");
         schema(model).crumb("/news/"+id,post.title());
-        if(attachment!=null&&attachment.kind().equals("video"))schema(model).video(attachment);
+        for(var file:attachments)if(file.kind().equals("video"))schema(model).video(file);
         return "news";
     }
 

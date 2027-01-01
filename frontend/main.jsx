@@ -14,12 +14,13 @@ import './cabinet.css'
 import {Homepage} from './Homepage'
 import {Cycles} from './Cycles'
 import {api} from './api'
-import {Media,Picker} from './Media'
+import {Media,Picker,Attachments} from './Media'
+import {Social} from './Social'
 import {SystemPanel} from './SystemPanel'
 import {Statistics} from './Statistics'
 import {Settings} from './Settings'
 
-const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Статистика','Настройки','Система']
+const tabs=['Сводка','Главная','Книги','Циклы','Главы','Новости и заметки','Видео','Файлы','Автопубликация','Статистика','Настройки','Система']
 const blank={id:0,title:'',body:'',published:false,revision:0,mode:'draft'}
 
 function Admin(){
@@ -64,7 +65,7 @@ function Admin(){
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty])
   function go(target){
-    if(target===tab&&['Циклы','Главная','Система','Настройки'].includes(tab))return
+    if(target===tab&&['Циклы','Главная','Система','Настройки','Автопубликация'].includes(tab))return
     if(dirty&&!confirm('Закрыть без сохранения?'))return
     run(async()=>{await load(tab==='Система'?null:book?.id);setTab(target);window.scrollTo(0,0)})
   }
@@ -145,7 +146,7 @@ function Admin(){
       {form?<form onSubmit={save} className={isChapter||isPost?'editing':''}>
         <section className="card">
         {isChapter&&<h2>{book.title}</h2>}
-        {isPost&&<Picker label="Прикрепить файл" value={form.attachment} choose={f=>change({attachment:f?.id||null})}/>}
+        {isPost&&<Attachments value={form.attachments} choose={files=>change({attachments:files,attachment:files[0]||null})}/>}
         {isPost&&<label>Вид<select value={form.kind} onChange={e=>change({kind:e.target.value})}><option>Новость</option><option>Заметка</option></select></label>}
         {(isChapter||isPost)&&<label>Загрузить DOCX · {isChapter?'с форматированием, до 20 МБ':'только текст и абзацы'}
           <input type="file" accept=".docx" onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importWord(f))}}/></label>}
@@ -184,6 +185,7 @@ function Admin(){
         {(isChapter||isPost)&&<Release form={form} change={change} items={isPost?[]:items}/>}
       </form>:needsBook&&!book&&tab!=='Файлы'?<section className="card lead"><h2>Начните с первой книги</h2>
         <p>Задайте название и количество глав, затем добавьте текст или загрузите DOCX.</p>{create}</section>:
+      tab==='Автопубликация'?<Social setDirty={setDirty}/>:
       tab==='Статистика'?<Statistics/>:
       tab==='Система'?<SystemPanel {...{dirty,setDirty}}/>:
       tab==='Сводка'?<Dashboard {...{book,items,open,go,add}}/>:

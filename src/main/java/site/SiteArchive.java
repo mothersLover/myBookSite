@@ -133,6 +133,8 @@ class SiteArchive {
                     Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
                 }
                 postgres("pg_restore",dump,"--single-transaction","--clean","--if-exists","--no-owner","--no-acl");
+                db.sql("update social_channels set chapters=false,news=false,notes=false").update();
+                db.sql("update social_queue set state='cancelled',detail='Восстановление из архива' where state in ('queued','sending')").update();
             } finally {
                 Files.deleteIfExists(dump);
                 Files.deleteIfExists(temp);

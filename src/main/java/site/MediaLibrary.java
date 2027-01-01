@@ -36,6 +36,14 @@ public class MediaLibrary {
             """).params(id,admin).query(Asset.class).optional().orElse(null);
     }
 
+    List<Asset> attachments(long post){
+        return db.sql("""
+            select m.* from post_assets a join media m on m.id=a.media_id
+            join posts p on p.id=a.post_id where p.published and a.post_id=? and m.visible
+            order by a.position
+            """).param(post).query(Asset.class).list();
+    }
+
     List<Asset> videos(){
         return db.sql("select * from media where listed_at is not null order by listed_at desc,id")
             .query(Asset.class).list();

@@ -200,31 +200,50 @@ public class AdminApi {
             .query(Post.class).list();
     }
 
+    record EditPost(long id,String title,String body,String kind,boolean published,
+        java.time.LocalDateTime scheduledAt,java.time.LocalDateTime publishedAt,int revision,
+        UUID attachment,String teaser,List<UUID> attachments) {}
+
     @GetMapping("/posts/{id}")
-    Post post(@PathVariable long id) { return library.post(id,true); }
+    EditPost post(@PathVariable long id) {
+        var p=library.post(id,true);
+        var files=db.sql("select media_id from post_assets where post_id=? order by position")
+            .param(id).query(UUID.class).list();
+        return new EditPost(p.id(),p.title(),p.body(),p.kind(),p.published(),p.scheduledAt(),
+            p.publishedAt(),p.revision(),p.attachment(),p.teaser(),files);
+    }
 
     @Transactional
     @PostMapping("/posts")
-    long savePost(@RequestBody Post p) {
+    long savePost(@RequestBody EditPost p) {
         if (p.title()==null || p.title().isBlank() || p.title().length()>250 ||
             p.body()==null || p.body().isBlank() || p.body().length()>1000000 ||
             !("Новость".equals(p.kind()) || "Заметка".equals(p.kind())))
             throw new ResponseStatusException(BAD_REQUEST);
         publication.validate(p.published(),p.scheduledAt());
-        media.check(p.attachment(),null);
-        if (p.id()==0)
-            return db.sql("""
+        List<UUID> files=p.attachments()!=null?p.attachments():
+            (p.attachment()==null?List.of():List.of(p.attachment()));
+        if(files.stream().anyMatch(Objects::isNull)||new HashSet<>(files).size()!=files.size())
+            throw new ResponseStatusException(BAD_REQUEST,"Проверьте список вложений. Файлы не должны повторяться.");
+        for(var file:files)media.check(file,null);
+        UUID first=files.isEmpty()?null:files.getFirst();
+        long id=p.id();
+        if (id==0)
+            id=db.sql("""
                 insert into posts(title,body,kind,published,scheduled_at,published_at,attachment,teaser)
                 values (?,?,?,?,?,case when ? then editorial_now() end,?,?) returning id
-                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published(),p.attachment(),teaser(p.teaser()))
+                """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),p.published(),first,teaser(p.teaser()))
                 .query(Long.class).single();
-        if (db.sql("""
+        else if (db.sql("""
             update posts set title=?,body=?,kind=?,published=?,scheduled_at=?,
                 published_at=case when ? then coalesce(published_at,editorial_now()) end,
                 attachment=?,teaser=?,revision=revision+1 where id=? and revision=?
             """).params(p.title().strip(),p.body(),p.kind(),p.published(),p.scheduledAt(),
-                p.published(),p.attachment(),teaser(p.teaser()),p.id(),p.revision()).update()==0) throw Publication.stale();
-        return p.id();
+                p.published(),first,teaser(p.teaser()),p.id(),p.revision()).update()==0) throw Publication.stale();
+        db.sql("delete from post_files where post_id=?").param(id).update();
+        for(int i=1;i<files.size();i++)
+            db.sql("insert into post_files(post_id,position,media_id) values(?,?,?)").params(id,i+1,files.get(i)).update();
+        return id;
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
