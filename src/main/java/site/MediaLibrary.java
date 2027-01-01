@@ -12,6 +12,11 @@ import static org.springframework.http.HttpStatus.*;
 public class MediaLibrary {
     public record Asset(UUID id,String kind,String extension,String filename,long bytes,String title,
             String description,String caption,String credit,boolean ai,boolean visible,LocalDateTime created,LocalDateTime listedAt) {
+        @com.fasterxml.jackson.annotation.JsonProperty
+        public boolean archived(){
+            return kind.equals("video")&&java.nio.file.Files.isRegularFile(SiteArchive.FILES.resolve(id+"-archived"))
+                &&java.nio.file.Files.notExists(SiteArchive.FILES.resolve(id+"-original"));
+        }
         public String attribution(){
             var lines=new ArrayList<String>();
             if(!caption.isBlank())lines.add(caption);

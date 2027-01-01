@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 @Component
 class SiteArchive {
     static final Path FILES=Path.of("/files"), ROOT=Path.of("/backups");
-    static final Pattern NAME=Pattern.compile("(manual|daily|safety)-[0-9]{13}-[a-f0-9]{64}\\.zip");
-    private static final Pattern OBJECT=Pattern.compile("[a-f0-9-]{36}(-original|-thumb|-display|-stream|-card)?");
+    static final Pattern NAME=Pattern.compile("(manual|daily|safety|deploy)-[0-9]{13}-[a-f0-9]{64}\\.zip");
+    private static final Pattern OBJECT=Pattern.compile("[a-f0-9-]{36}(-original|-thumb|-display|-stream|-card|-archived)?");
     private final JdbcClient db;
     private final String password;
 
@@ -47,12 +47,19 @@ class SiteArchive {
 
     // Only immutable assets referenced by the database. Social card caches regenerate on demand.
     List<String> objects() {
-        return db.sql("""
+        var assets=db.sql("""
             select object_key::text from downloads
             union all select id::text || '-' || variant from media,
               lateral unnest(case kind when 'video' then array['original','thumb','display','stream']
                 when 'image' then array['original','thumb','display'] else array['original'] end) variant
             """).query(String.class).list();
+        return assets.stream().map(name->{
+            if(name.endsWith("-original")&&Files.notExists(FILES.resolve(name))){
+                String marker=name.substring(0,36)+"-archived";
+                if(Files.isRegularFile(FILES.resolve(marker),LinkOption.NOFOLLOW_LINKS))return marker;
+            }
+            return name;
+        }).toList();
     }
 
     private static void add(ZipOutputStream zip,String name,Path file) throws IOException {

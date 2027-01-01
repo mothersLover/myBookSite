@@ -212,7 +212,10 @@ class SystemApi {
                 if(type.equals("daily")) retry=Instant.now().plusSeconds(3600);
             }
         } finally {
-            if(restore) traffic.unlock();
+            if(restore){
+                maintenance.invalidate();
+                traffic.unlock();
+            }
             if(edits.isHeldByCurrentThread())edits.unlock();
             synchronized(this) { job=""; }
         }

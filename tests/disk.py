@@ -10,7 +10,17 @@ import tempfile
 import threading
 from urllib.parse import parse_qs,urlsplit
 
-content=b'fixture zip'
+import io
+import zipfile
+import uuid
+
+video=str(uuid.uuid4())
+files={video+'-'+part:part.encode() for part in ('original','stream','display','thumb')}
+buf=io.BytesIO()
+with zipfile.ZipFile(buf,'w') as archive:
+    for key,value in files.items():
+        archive.writestr('files/'+key,value)
+content=buf.getvalue()
 digest=hashlib.sha256(content).hexdigest()
 name='manual-1700000000000-'+digest+'.zip'
 received=[]
@@ -55,6 +65,12 @@ with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     (root/name).write_bytes(content)
     (root/'YandexDisk.java').write_text(source,encoding='utf8')
+    for key,value in files.items():
+        (root/key).write_bytes(value)
+    for cls in ('MediaStorage','VideoArchive'):
+        java=Path('src/main/java/site/'+cls+'.java').read_text(encoding='utf8')
+        java=java.replace('Path.of("/files")','Path.of(".")').replace('ROOT.resolve(name)','Path.of(name)')
+        (root/(cls+'.java')).write_text(java,encoding='utf8')
     (root/'Check.java').write_text('''package site;
     public class Check {
         public static void main(String[] args) throws Exception {
@@ -66,6 +82,17 @@ with tempfile.TemporaryDirectory() as tmp:
             assert disk.connected();
             disk.upload(file);
             assert disk.copied(args[0]);
+            var storage=new MediaStorage();
+            var id=java.util.UUID.fromString(args[1]);
+            var service=new VideoArchive(storage,disk);
+            java.nio.file.Files.writeString(storage.path(id,"stream"),"wrong!");
+            try {service.offload(id,args[0]);throw new AssertionError();}
+            catch(java.io.IOException expected){assert java.nio.file.Files.exists(storage.path(id,"original"));}
+            java.nio.file.Files.writeString(storage.path(id,"stream"),"stream");
+            service.offload(id,args[0]);
+            assert java.nio.file.Files.notExists(storage.path(id,"original"));
+            assert java.nio.file.Files.readString(storage.path(id,"archived")).startsWith(args[0]);
+            assert java.nio.file.Files.readString(storage.path(id,"stream")).equals("stream");
             try {disk.upload(file);throw new AssertionError();}
             catch(java.io.IOException expected){assert java.nio.file.Files.exists(file);}
             disk.configure("");
@@ -73,8 +100,8 @@ with tempfile.TemporaryDirectory() as tmp:
         }
     }''',encoding='utf8')
     cp=os.pathsep.join(['.',str(jar/'classes'),str(jar/'lib'/'*')])
-    subprocess.run([jdk/'javac','-cp',cp,'-d','.','Check.java','YandexDisk.java'],cwd=root,check=True)
-    subprocess.run([jdk/'java','-ea','-cp',cp,'site.Check',name],cwd=root,check=True)
+    subprocess.run([jdk/'javac','-cp',cp,'-d','.','Check.java','YandexDisk.java','MediaStorage.java','VideoArchive.java'],cwd=root,check=True)
+    subprocess.run([jdk/'java','-ea','-cp',cp,'site.Check',name,video],cwd=root,check=True)
     assert received==[content,content]
 server.shutdown()
-print('PASS: connect, upload, SHA-256, full disk, local copy, disconnect')
+print('PASS: connect, upload, SHA-256, refused mismatched stream, verified offload, full disk, local copy, disconnect')

@@ -38,6 +38,6 @@ assert output(*sql,"select to_regclass('deploy_only') is null")=='t'
 assert output(*sql,"select count(*) from information_schema.columns where column_name='deploy_test'")=='0'
 assert file.read_bytes()==b'original' and len(list(site.files.iterdir()))==1
 assert not site.gate.exists()
-assert list(site.backups.glob('safety-*.zip'))
+assert list(site.backups.glob('deploy-*.zip'))
 site.verify()
 print('PASS: rollback image, database schema, data, files and health')

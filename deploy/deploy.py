@@ -22,6 +22,18 @@ def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+def rotate_deployments(folder, newest):
+    # Never infer the purpose of legacy safety archives from their age.
+    copies = sorted((p for p in folder.iterdir()
+                     if re.fullmatch(r'deploy-[0-9]{13}-[0-9a-f]{64}\.zip', p.name)
+                     and not p.is_symlink() and p.is_file()), reverse=True)
+    if not copies or copies[0] != newest:
+        return
+    for path in copies[3:]:
+        path.unlink()
+        (folder / ('.' + path.name + '.uploaded')).unlink(missing_ok=True)
+
+
 class Site:
     def __init__(self, project, port):
         self.compose = ['docker', 'compose', '-p', project]
@@ -57,7 +69,7 @@ class Site:
             for path in self.files.iterdir():
                 if path.is_symlink() or not path.is_file():
                     raise RuntimeError('Unexpected file in downloads volume')
-                if not re.fullmatch(r'[0-9a-f-]{36}(-original|-thumb|-display|-stream|-card)?', path.name):
+                if not re.fullmatch(r'[0-9a-f-]{36}(-original|-thumb|-display|-stream|-card|-archived)?', path.name):
                     raise RuntimeError('Unknown asset format')
                 archive.write(path, 'files/' + path.name)
         with zipfile.ZipFile(temp) as archive:
@@ -65,7 +77,7 @@ class Site:
                 raise RuntimeError('Invalid backup')
         with temp.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-        target = self.backups / f'safety-{int(time.time()*1000)}-{digest}.zip'
+        target = self.backups / f'deploy-{int(time.time()*1000)}-{digest}.zip'
         os.chown(temp, 10001, 10001)
         temp.replace(target)
         print('Verified pre-deploy backup:', target.name, flush=True)
@@ -162,6 +174,10 @@ class Site:
                     raise
             finally:
                 self.gate.unlink(missing_ok=True)
+        try:
+            rotate_deployments(self.backups, snapshot[0])
+        except OSError as error:
+            print('Backup rotation deferred:', error, flush=True)
         print('Deployment verified:', revision, flush=True)
 
 

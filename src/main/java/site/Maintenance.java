@@ -9,6 +9,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 class Maintenance extends OncePerRequestFilter {
+    private final Library library;
+    Maintenance(Library library){this.library=library;}
+    void invalidate(){library.invalidate();}
     final ReentrantReadWriteLock edits=new ReentrantReadWriteLock(true);
     final ReentrantReadWriteLock traffic=new ReentrantReadWriteLock(true);
 
@@ -29,6 +32,9 @@ class Maintenance extends OncePerRequestFilter {
             return;
         }
         try { chain.doFilter(request,response); }
-        finally { lock.unlock(); }
+        finally {
+            if(lock==edits.readLock()&&request.getRequestURI().startsWith("/admin/"))invalidate();
+            lock.unlock();
+        }
     }
 }

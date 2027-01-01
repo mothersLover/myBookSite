@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react'
 import {api} from './api'
 import './system.css'
 
-const labels={manual:'Ручная',daily:'Ежедневная',safety:'Страховочная'}
+const labels={manual:'Ручная',daily:'Ежедневная',safety:'Страховочная',deploy:'Перед обновлением'}
 function size(bytes){
   const i=Math.min(4,Math.max(0,Math.floor(Math.log2(bytes||1)/10)))
   return (bytes/1024**i).toLocaleString('ru',{maximumFractionDigits:1})+' '+['Б','КБ','МБ','ГБ','ТБ'][i]
@@ -21,6 +21,62 @@ function Disk({disk,title}){
     <progress aria-label={'Занято · '+title} max={disk.total} value={used}/>
     Занято {size(used)} · {Math.round(used/disk.total*100)}%
     {low&&<p role="alert">Мало свободного места. Скачайте старые копии и освободите диск.</p>}
+  </section>
+}
+
+const groups={image:'Исходные изображения',video:'Оригиналы видео',document:'Документы медиатеки',
+  stream:'Видео для просмотра',preview:'Миниатюры и иллюстрации',card:'Карточки ссылок',books:'PDF и EPUB книг',other:'Прочие файлы'}
+
+function Storage({disabled,refresh,cloudCopy}){
+  const [report,setReport]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  async function inspect(file,archive=false){
+    if(archive){
+      if(prompt('Убрать оригинал «'+file.title+'» с сервера? Останутся MP4 и превью. Для получения оригинала понадобится ZIP с Яндекс Диска. Введите ОРИГИНАЛ.')!=='ОРИГИНАЛ')return
+    }else if(file&&!confirm('Удалить «'+file.title+'» ('+file.filename+') и его версии из медиатеки? Отменить удаление нельзя.'))return
+    setBusy(true);setError('')
+    try{
+      if(file){
+        if(archive)await api('media/'+file.id+'/archive',{archive:cloudCopy.name,confirmation:'ОРИГИНАЛ'})
+        else await api('media/'+file.id,null,'DELETE')
+        setReport(null);refresh()
+      }
+      setReport(await api('storage'))
+    }catch(e){setError(e.message)}
+    finally{setBusy(false)}
+  }
+  const sizes=Object.entries(report?.sizes||{}).sort((a,b)=>b[1]-a[1])
+  const total=sizes.reduce((sum,[,n])=>sum+n,0)
+  return <section className="card storage">
+    <div className="row"><h2>Хранение файлов</h2>
+      <button disabled={busy} onClick={()=>inspect()}>{busy?'Проверяем…':report?'Проверить заново':'Проверить файлы'}</button>
+    </div>
+    <p>Проверка покажет размеры, одинаковые оригиналы и файлы без привязок. Файлы не удаляются автоматически.</p>
+    {error&&<p role="alert">{error}</p>}
+    {report&&<>
+      <strong>{size(total)}</strong> без архивов · в медиатеке {report.count}
+      {sizes.map(([key,n])=><div key={key} className="storage-size">
+        <span>{groups[key]}</span><progress aria-label={groups[key]} value={n} max={total||1}/><b>{size(n)}</b>
+      </div>)}
+      {report.missing>0&&<p role="alert">Отсутствует файлов на диске · {report.missing}. Проверьте копии до очистки.</p>}
+      <h3>Без привязок · {size(report.unusedBytes)}</h3>
+      <p>Учитываются черновики, история глав и галереи. Проверьте, нужны ли материалы для будущих публикаций.</p>
+      {report.candidates.map(f=><div className="row storage-file" key={f.id}>
+        <div><b>{f.title}</b><div>{f.filename} · {size(f.bytes)}</div>
+          {f.duplicate?'Есть дубликат · ':''}{f.unused?'Без привязок':'Используется'}
+        </div>
+        <a href={'/media/'+f.id+(f.archived?'/stream':'/original')} download>{f.archived?'Скачать MP4':'Скачать'}</a>
+        {f.unused&&<button disabled={disabled||busy} onClick={()=>inspect(f)}>Удалить</button>}
+      </div>)}
+      {!report.candidates.length&&<p>Дубликатов и файлов без привязок нет.</p>}
+      {!!report.videos.length&&<details><summary>Оригиналы видео</summary>
+        <p>{cloudCopy?'Перед удалением сверим видео с ручной копией от '+date(cloudCopy.created)+' и проверим архив на Яндекс Диске.':'Для освобождения места подключите Яндекс Диск и создайте ручную копию.'} Сохраните этот ZIP. В следующих копиях останутся только версия для просмотра, превью и ссылка на архив.</p>
+        {report.videos.map(v=><div key={v.id} className="row storage-file">
+          <div><b>{v.title}</b> · {size(v.bytes)}
+            {v.archive&&<p>На Яндекс Диске · kuzbook-{v.archive} · внутри files/{v.id}-original</p>}</div>
+          {!v.archive&&cloudCopy&&<button disabled={disabled||busy} onClick={()=>inspect(v,true)}>Убрать оригинал с сервера</button>}
+        </div>)}
+      </details>}
+    </>}
   </section>
 }
 
@@ -94,6 +150,7 @@ export function SystemPanel({dirty,setDirty}){
         <button onClick={()=>setUpdate(n=>n+1)}>Обновить</button>
       </section>
     </div>
+    <Storage disabled={dirty} refresh={()=>setUpdate(n=>n+1)} cloudCopy={data.connected&&copies.find(c=>c.type==='manual'&&c.uploaded)}/>
     <form className="card" onSubmit={e=>{e.preventDefault();action('schedule',form,'Расписание сохранено.')}}>
       <h2>Ежедневное копирование</h2>
       <p>{schedule.enabled?'Следующая копия · '+date(schedule.next)+' МСК':'Автоматическое копирование выключено'}</p>

@@ -53,6 +53,14 @@ class YandexDisk {
         return host.endsWith(".yandex.net")||host.endsWith(".yandex.ru")||host.endsWith(".yandex.com");
     }
 
+    boolean verified(Path file) throws Exception {
+        String name=file.getFileName().toString();
+        String query="?path="+URLEncoder.encode("app:/kuzbook-"+name,UTF_8);
+        var info=get(Files.readString(KEY),query+"&fields=size,sha256");
+        String hash=info.path("sha256").asText("").toLowerCase(Locale.ROOT);
+        return info.path("size").asLong(-1)==Files.size(file)&&hash.matches("[a-f0-9]{64}")&&name.endsWith("-"+hash+".zip");
+    }
+
     void upload(Path file) throws Exception {
         String token=Files.readString(KEY),name=file.getFileName().toString();
         String query="?path="+URLEncoder.encode("app:/kuzbook-"+name,UTF_8);
@@ -64,12 +72,11 @@ class YandexDisk {
         if(status!=201&&status!=202)throw new IOException("Upload failed");
         for(int i=0;i<6;i++){
             if(i>0)Thread.sleep(2500);
-            JsonNode info;
-            try {info=get(token,query+"&fields=size,sha256");}
+            boolean ok;
+            try {ok=verified(file);}
             catch(IOException e){continue;}
-            String hash=info.path("sha256").asText("").toLowerCase(Locale.ROOT);
-            if(info.path("size").asLong(-1)==Files.size(file)&&hash.matches("[a-f0-9]{64}")&&name.endsWith("-"+hash+".zip")){
-                Files.writeString(marker(name),hash);
+            if(ok){
+                Files.writeString(marker(name),name.substring(name.length()-68,name.length()-4));
                 return;
             }
         }

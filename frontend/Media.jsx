@@ -59,7 +59,8 @@ export function Details({initial,close,update,remove}){
         {file.kind==='video'?<video controls poster={url(file,'display')} src={url(file,'stream')}/>:
           visual?<img alt={file.description} src={url(file,'display')}/>:<Thumb item={file}/>}
         <p>{file.filename} · {size(file.bytes)}</p>
-        <a href={url(file,'original')} download>Скачать оригинал</a>
+        {file.archived?<p>Оригинал в резервной копии. <a href={url(file,'stream')} download>Скачать MP4</a></p>:
+          <a href={url(file,'original')} download>Скачать оригинал</a>}
         <h3>Где используется</h3>
         {used.length?used.map((label,i)=><p key={i}>{label}</p>):<p>Пока нет привязок.</p>}
       </section>

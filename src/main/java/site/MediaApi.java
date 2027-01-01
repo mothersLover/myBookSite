@@ -20,7 +20,9 @@ public class MediaApi {
     private final JdbcClient db;
     private final TransactionTemplate tx;
 
-    MediaApi(MediaStorage storage,MediaLibrary library,JdbcClient db,TransactionTemplate tx){
+    private final VideoArchive videoArchive;
+    MediaApi(MediaStorage storage,MediaLibrary library,JdbcClient db,TransactionTemplate tx,VideoArchive videoArchive){
+        this.videoArchive=videoArchive;
         this.storage=storage;
         this.library=library;
         this.db=db;
@@ -39,11 +41,25 @@ public class MediaApi {
     }
 
     @PostMapping("/admin/api/media")
-    Asset add(@RequestParam MultipartFile file) throws IOException {
+    synchronized Asset add(@RequestParam MultipartFile file) throws IOException {
         String name=Objects.toString(file.getOriginalFilename(),"").replaceAll("[\\p{Cntrl}/\\\\]","_");
         int dot=name.lastIndexOf('.');
         if(dot<=0 || name.length()>250)throw new ResponseStatusException(BAD_REQUEST,"Проверьте имя файла.");
         String ext=name.substring(dot+1).toLowerCase(Locale.ROOT);
+        var matches=db.sql("select * from media where bytes=? order by created")
+            .param(file.getSize()).query(Asset.class).list();
+        if(!matches.isEmpty()){
+            String incoming;
+            try(var input=file.getInputStream()){incoming=MediaStorage.digest(input);}
+            for(var existing:matches){
+                boolean same=existing.archived()
+                    ?java.nio.file.Files.readAllLines(storage.path(existing.id(),"archived")).contains(incoming)
+                    :java.nio.file.Files.isRegularFile(storage.path(existing.id(),"original"))&&
+                    incoming.equals(storage.fingerprint(existing.id()));
+                if(same)
+                    throw new ResponseStatusException(CONFLICT,"Файл уже есть в медиатеке. Выберите «"+existing.title()+"» ("+existing.filename()+").");
+            }
+        }
         UUID id=UUID.randomUUID();
         try{
             String kind=storage.store(id,file,ext);
@@ -78,8 +94,22 @@ public class MediaApi {
             m.ai(),m.visible(),m.listed()&&m.visible()&&old.kind().equals("video"),id).query(Asset.class).single();
     }
 
+    record Offload(String archive,String confirmation){}
+    @PostMapping("/admin/api/media/{id}/archive")
+    synchronized boolean archive(@PathVariable UUID id,@RequestBody Offload request){
+        var asset=library.find(id,true);
+        if(asset==null||!asset.kind().equals("video")||asset.archived()||!"ОРИГИНАЛ".equals(request.confirmation()))
+            throw new ResponseStatusException(BAD_REQUEST,"Выберите видео и подтвердите удаление оригинала.");
+        try {
+            videoArchive.offload(id,request.archive());
+            return true;
+        }catch(Exception e){
+            throw new ResponseStatusException(CONFLICT,"Не удалось подтвердить копию видео. Создайте свежую ручную копию на Яндекс Диске и повторите.");
+        }
+    }
+
     @DeleteMapping("/admin/api/media/{id}")
-    boolean delete(@PathVariable UUID id) throws IOException {
+    synchronized boolean delete(@PathVariable UUID id) throws IOException {
         tx.executeWithoutResult(status->{
             db.sql("select id from media where id=? for update").param(id).query(UUID.class).optional()
                 .orElseThrow(()->new ResponseStatusException(NOT_FOUND));
@@ -108,7 +138,13 @@ public class MediaApi {
         }else if(!variant.equals("stream")&&!asset.kind().equals("document")){
             builder.contentType(MediaType.parseMediaType("image/webp"));
         }else throw new ResponseStatusException(NOT_FOUND);
-        return builder.body(new FileSystemResource(storage.path(id,variant)));
+        var file=new FileSystemResource(storage.path(id,variant));
+        if(!file.isReadable())throw new ResponseStatusException(NOT_FOUND);
+        if(!admin&&!variant.equals("original")){
+            builder.cacheControl(CacheControl.noCache().cachePrivate().mustRevalidate())
+                .eTag("\""+id+"-"+variant+"\"");
+        }
+        return builder.body(file);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

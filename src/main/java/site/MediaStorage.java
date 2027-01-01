@@ -18,8 +18,22 @@ class MediaStorage {
 
     Path path(UUID id,String variant) { return root.resolve(id+"-"+variant); }
 
+    static String digest(InputStream source) throws IOException {
+        try {
+            var hash=java.security.MessageDigest.getInstance("SHA-256");
+            new java.security.DigestInputStream(source,hash).transferTo(OutputStream.nullOutputStream());
+            return HexFormat.of().formatHex(hash.digest());
+        } catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+
+    String fingerprint(UUID id) throws IOException {
+        try(var in=Files.newInputStream(path(id,"original"),LinkOption.NOFOLLOW_LINKS)){
+            return digest(in);
+        }
+    }
+
     void remove(UUID id) throws IOException {
-        for (String v:List.of("original","thumb","display","stream","card"))
+        for (String v:List.of("original","thumb","display","stream","card","archived"))
             Files.deleteIfExists(path(id,v));
     }
 
@@ -41,8 +55,9 @@ class MediaStorage {
     }
 
     private void convert(UUID id,String ext,String variant,String... args) throws IOException {
+        boolean archived=variant.equals("card")&&VIDEO.contains(ext)&&Files.notExists(path(id,"original"));
         var cmd=new ArrayList<>(List.of("ffmpeg","-v","error","-nostdin","-threads","2",
-            "-protocol_whitelist","file","-f",DEMUXERS.get(ext),"-i",path(id,"original").toString(),
+            "-protocol_whitelist","file","-f",archived?"mov":DEMUXERS.get(ext),"-i",path(id,archived?"stream":"original").toString(),
             "-map_metadata","-1","-threads","2"));
         cmd.addAll(List.of(args));
         Path out=path(id,variant);

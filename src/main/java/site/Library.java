@@ -47,7 +47,39 @@ public class Library {
     final JdbcClient db;
     Library(JdbcClient db) { this.db = db; }
 
+    // Drop the entire generation so an in-flight query cannot repopulate stale results.
+    private static class Cache<K,V> {
+        private final int limit;
+        private final Map<K,V> entries=new LinkedHashMap<>(16,0.75f,true);
+        Cache(int limit){this.limit=limit;}
+        V get(K key,java.util.function.Supplier<V> load){
+            synchronized(entries){
+                V value=entries.get(key);
+                if(value!=null)return value;
+            }
+            V value=load.get();
+            synchronized(entries){
+                entries.put(key,value);
+                if(entries.size()>limit)entries.remove(entries.keySet().iterator().next());
+            }
+            return value;
+        }
+    }
+
+    private static class Catalog {
+        final Cache<Boolean,List<Book>> books=new Cache<>(1);
+        final Cache<Long,List<Item>> contents=new Cache<>(8);
+        final Cache<Long,Chapter> chapters=new Cache<>(8);
+    }
+    private volatile Catalog catalog=new Catalog();
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000)
+    public void invalidate(){catalog=new Catalog();}
+
     List<Book> books(boolean admin) {
+        return admin?loadBooks(true):catalog.books.get(false,()->List.copyOf(loadBooks(false)));
+    }
+    private List<Book> loadBooks(boolean admin){
         return db.sql("""
             select b.*, (select count(*)::int from chapters where book_id=b.id and published) as released from books b where ? or exists
             (select 1 from chapters where book_id=b.id and published)
@@ -61,6 +93,9 @@ public class Library {
     }
 
     List<Item> items(long book, boolean admin) {
+        return admin?loadItems(book,true):catalog.contents.get(book,()->List.copyOf(loadItems(book,false)));
+    }
+    private List<Item> loadItems(long book,boolean admin){
         return db.sql("""
             select id,position,title,published,scheduled_at,published_at,revision,part from chapters
             where book_id=? and (? or published) order by position
@@ -68,6 +103,9 @@ public class Library {
     }
 
     Chapter chapter(long id, boolean admin) {
+        return admin?loadChapter(id,true):catalog.chapters.get(id,()->loadChapter(id,false));
+    }
+    private Chapter loadChapter(long id,boolean admin){
         return db.sql("select * from chapters where id=? and (? or published)")
             .params(id,admin).query(Chapter.class).optional()
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));

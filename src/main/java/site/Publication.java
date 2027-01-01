@@ -26,21 +26,24 @@ public class Publication {
     public void release() {
         var lock=maintenance.traffic.readLock();
         if(!lock.tryLock()) return;
-        try { tx.executeWithoutResult(status -> publishDue()); }
+        try {
+            if(Boolean.TRUE.equals(tx.execute(status -> publishDue())))maintenance.invalidate();
+        }
         finally { lock.unlock(); }
     }
 
-    private void publishDue() {
-        db.sql("""
+    private boolean publishDue() {
+        int published=db.sql("""
             update chapters set published=true, published_at=scheduled_at,
                 scheduled_at=null, revision=revision+1
             where scheduled_at <= editorial_now()
             """).update();
-        db.sql("""
+        published+=db.sql("""
             update posts set published=true, published_at=scheduled_at,
                 scheduled_at=null, revision=revision+1
             where scheduled_at <= editorial_now()
             """).update();
+        return published>0;
     }
 
     void validate(boolean published, LocalDateTime time) {

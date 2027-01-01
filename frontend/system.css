@@ -9,3 +9,8 @@
 .system .actions label{margin:0}
 .system .actions input[type=number]{width:8em}
 @media(max-width:760px){.system .backup>div{width:100%}}
+.storage-size{display:grid;grid-template-columns: minmax(0,1fr) 32% auto;gap:12px;align-items:center;margin:14px 0}
+.storage-size progress{width:100%;accent-color:#28675a}
+.storage .row>div{min-width:0;overflow-wrap:anywhere}
+.storage-file{border-top:1px solid #ccd3d0;padding:16px 0}
+@media(max-width:600px){.storage-size{grid-template-columns:1fr auto}.storage-size progress{grid-column:1/-1;grid-row:2}}

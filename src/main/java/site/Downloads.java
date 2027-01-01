@@ -28,9 +28,13 @@ public class Downloads {
 
     @GetMapping("/books/{id}/download/{format:pdf|epub}")
     ResponseEntity<FileSystemResource> download(@PathVariable long id,@PathVariable String format) {
-        if (library.items(id,false).isEmpty()) throw new ResponseStatusException(NOT_FOUND);
-        var path = root.resolve(key(id,format).toString());
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+        if (!db.sql("select exists(select from chapters where book_id=? and published)")
+                .param(id).query(Boolean.class).single())throw new ResponseStatusException(NOT_FOUND);
+        var key=key(id,format);
+        var path = root.resolve(key.toString());
+        if(!Files.isRegularFile(path))throw new ResponseStatusException(NOT_FOUND);
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate().mustRevalidate())
+            .eTag("\""+key+"\"").contentType(MediaType.APPLICATION_OCTET_STREAM)
             .header("Content-Disposition","attachment; filename=book-"+id+"."+format)
             .body(new FileSystemResource(path));
     }
