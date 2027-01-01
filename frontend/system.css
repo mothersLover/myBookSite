@@ -13,4 +13,12 @@
 .storage-size progress{width:100%;accent-color:#28675a}
 .storage .row>div{min-width:0;overflow-wrap:anywhere}
 .storage-file{border-top:1px solid #ccd3d0;padding:16px 0}
+.performance .meters,.performance dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}
+.performance .history{height:68px;display:flex;align-items:end;justify-content:end;gap:1px;background:repeating-linear-gradient(#eef1ef 0 1px,transparent 1px 17px);margin:8px 0}
+.performance .history i{width:calc(100% / 90 - 1px);background:#28675a;flex-shrink:0}
+.performance .history .high{background:#ae4125}
+.performance dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;border-top:1px solid #ccd3d0;padding-top:8px;gap:6px}
+.performance dd{font-weight:500;margin:0}
+.performance [role=alert]{color:#8e321e}
+@media(max-width:900px){.performance .meters,.performance dl{grid-template-columns:1fr}}
 @media(max-width:600px){.storage-size{grid-template-columns:1fr auto}.storage-size progress{grid-column:1/-1;grid-row:2}}

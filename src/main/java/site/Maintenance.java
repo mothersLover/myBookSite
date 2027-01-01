@@ -10,7 +10,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 class Maintenance extends OncePerRequestFilter {
     private final Library library;
-    Maintenance(Library library){this.library=library;}
+    private final Performance performance;
+    Maintenance(Library library,Performance performance){this.library=library;this.performance=performance;}
     void invalidate(){library.invalidate();}
     final ReentrantReadWriteLock edits=new ReentrantReadWriteLock(true);
     final ReentrantReadWriteLock traffic=new ReentrantReadWriteLock(true);
@@ -31,10 +32,16 @@ class Maintenance extends OncePerRequestFilter {
             response.getWriter().write("{\"message\":\"Идёт резервное копирование или восстановление. Повторите позже.\"}");
             return;
         }
+        long start=System.nanoTime();
         try { chain.doFilter(request,response); }
+        catch(IOException|ServletException|RuntimeException e){
+            if(!request.getRequestURI().startsWith("/admin/"))performance.record(System.nanoTime()-start,500);
+            throw e;
+        }
         finally {
             if(lock==edits.readLock()&&request.getRequestURI().startsWith("/admin/"))invalidate();
             lock.unlock();
         }
+        if(!request.getRequestURI().startsWith("/admin/"))performance.record(System.nanoTime()-start,response.getStatus());
     }
 }

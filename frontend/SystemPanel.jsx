@@ -24,7 +24,7 @@ function Disk({disk,title}){
   </section>
 }
 
-const groups={image:'Исходные изображения',video:'Оригиналы видео',document:'Документы медиатеки',
+const groups={queue:'Очередь видео',image:'Исходные изображения',video:'Оригиналы видео',document:'Документы медиатеки',
   stream:'Видео для просмотра',preview:'Миниатюры и иллюстрации',card:'Карточки ссылок',books:'PDF и EPUB книг',other:'Прочие файлы'}
 
 function Storage({disabled,refresh,cloudCopy}){
@@ -77,6 +77,61 @@ function Storage({disabled,refresh,cloudCopy}){
         </div>)}
       </details>}
     </>}
+  </section>
+}
+
+function Performance(){
+  const [report,setReport]=useState(null),[error,setError]=useState('')
+  useEffect(()=>{
+    let active=true,timer
+    async function poll(){
+      try{
+        const data=await api('performance')
+        if(active){setReport(data);setError('')}
+      }catch(e){if(active)setError(e.message)}
+      if(active)timer=setTimeout(poll,10000)
+    }
+    poll()
+    return ()=>{active=false;clearTimeout(timer)}
+  },[])
+  const last=report?.samples.at(-1)
+  if(!last||error)return <p>{error||'Собираем показатели сервера…'}</p>
+  const ram=s=>s.memoryTotal?Math.round(s.memoryUsed*100/s.memoryTotal):null
+  const samples=report.samples.slice(-6)
+  const requests=samples.reduce((n,s)=>n+s.requests,0)
+  const errors=samples.reduce((n,s)=>n+s.errors,0)
+  const ms=samples.reduce((n,s)=>n+s.requests*s.averageMs,0)
+  const alerts=[]
+  if(samples.length===6&&samples.every(s=>s.cpu>=90))alerts.push('Высокая нагрузка на процессор.')
+  if(ram(last)>=90)alerts.push('На сервере осталось меньше 11% оперативной памяти.')
+  if(errors)alerts.push('Ошибки сервера за минуту · '+errors)
+  if(report.failed)alerts.push('Видео с ошибками · '+report.failed+'. Проверьте раздел «Видео».')
+  const minutes=Math.floor(report.uptime/60000)
+  return <section className="card performance">
+    <div className="row"><h2>Производительность сервера</h2><span>Обновлено в {new Date(last.at).toLocaleTimeString('ru')}</span></div>
+    {!!alerts.length&&<p role="alert">{alerts.join(' ')}</p>}
+    <div className="meters">{[['Процессор',s=>s.cpu],['Оперативная память',ram]].map(([label,read])=>
+      <div key={label}>
+        <div className="row">{label}<strong>{read(last)==null?'—':read(last)+'%'}</strong></div>
+        <div className="history" role="img" aria-label={label+' за последние 15 минут'}>
+          {report.samples.map(s=><i key={s.at} className={read(s)>=90?'high':''}
+            style={{height:read(s)==null?0:Math.max(2,read(s))+'%'}}
+            title={new Date(s.at).toLocaleTimeString('ru')+' · '+(read(s)==null?'—':read(s)+'%')}/>)}
+        </div>
+      </div>)}
+    </div>
+    <div className="eyebrow">До 15 минут с шагом 10 секунд · после перезапуска история начинается заново</div>
+    <dl>{[
+      ['Память сервера',last.memoryTotal?size(last.memoryUsed)+' из '+size(last.memoryTotal):'Нет данных'],
+      ['Память Java',size(report.heapUsed)+' из '+size(report.heapMax)],
+      ['База данных',size(report.database)],
+      ['Запросы за минуту',requests],
+      ['Среднее время ответа',requests?Math.round(ms/requests)+' мс':'Нет запросов'],
+      ['Ошибки 5xx',errors],
+      ['Видео в работе и очереди',report.queued],
+      ['С запуска сайта',Math.floor(minutes/60)+' ч '+minutes%60+' мин']
+    ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <small>Время обработки в приложении без админки. В Docker Desktop память и процессор относятся к виртуальной машине Linux.</small>
   </section>
 }
 
@@ -150,6 +205,7 @@ export function SystemPanel({dirty,setDirty}){
         <button onClick={()=>setUpdate(n=>n+1)}>Обновить</button>
       </section>
     </div>
+    <Performance/>
     <Storage disabled={dirty} refresh={()=>setUpdate(n=>n+1)} cloudCopy={data.connected&&copies.find(c=>c.type==='manual'&&c.uploaded)}/>
     <form className="card" onSubmit={e=>{e.preventDefault();action('schedule',form,'Расписание сохранено.')}}>
       <h2>Ежедневное копирование</h2>

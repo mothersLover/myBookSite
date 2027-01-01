@@ -21,7 +21,9 @@ public class MediaApi {
     private final TransactionTemplate tx;
 
     private final VideoArchive videoArchive;
-    MediaApi(MediaStorage storage,MediaLibrary library,JdbcClient db,TransactionTemplate tx,VideoArchive videoArchive){
+    private final VideoQueue videos;
+    MediaApi(MediaStorage storage,MediaLibrary library,JdbcClient db,TransactionTemplate tx,VideoArchive videoArchive,VideoQueue videos){
+        this.videos=videos;
         this.videoArchive=videoArchive;
         this.storage=storage;
         this.library=library;
@@ -41,16 +43,20 @@ public class MediaApi {
     }
 
     @PostMapping("/admin/api/media")
-    synchronized Asset add(@RequestParam MultipartFile file) throws IOException {
+    synchronized ResponseEntity<?> add(@RequestParam MultipartFile file) throws IOException {
         String name=Objects.toString(file.getOriginalFilename(),"").replaceAll("[\\p{Cntrl}/\\\\]","_");
         int dot=name.lastIndexOf('.');
         if(dot<=0 || name.length()>250)throw new ResponseStatusException(BAD_REQUEST,"Проверьте имя файла.");
         String ext=name.substring(dot+1).toLowerCase(Locale.ROOT);
+        if(file.isEmpty())throw new ResponseStatusException(BAD_REQUEST,"Пустой файл.");
+        boolean video=MediaStorage.VIDEO.contains(ext);
+        String incoming=null;
+        if(video)try(var input=file.getInputStream()){incoming=MediaStorage.digest(input);}
+        if(video)videos.checkDuplicate(incoming);
         var matches=db.sql("select * from media where bytes=? order by created")
             .param(file.getSize()).query(Asset.class).list();
         if(!matches.isEmpty()){
-            String incoming;
-            try(var input=file.getInputStream()){incoming=MediaStorage.digest(input);}
+            if(!video)try(var input=file.getInputStream()){incoming=MediaStorage.digest(input);}
             for(var existing:matches){
                 boolean same=existing.archived()
                     ?java.nio.file.Files.readAllLines(storage.path(existing.id(),"archived")).contains(incoming)
@@ -62,11 +68,12 @@ public class MediaApi {
         }
         UUID id=UUID.randomUUID();
         try{
+            if(video)return ResponseEntity.accepted().body(videos.enqueue(id,name,ext,file,incoming));
             String kind=storage.store(id,file,ext);
-            return db.sql("""
+            return ResponseEntity.ok(db.sql("""
                 insert into media(id,kind,extension,filename,bytes,title)
                 values(?,?,?,?,?,?) returning *
-                """).params(id,kind,ext,name,file.getSize(),name.substring(0,dot)).query(Asset.class).single();
+                """).params(id,kind,ext,name,file.getSize(),name.substring(0,dot)).query(Asset.class).single());
         }catch(Exception e){
             storage.remove(id);
             throw e;

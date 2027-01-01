@@ -49,6 +49,7 @@ class SiteArchive {
     List<String> objects() {
         var assets=db.sql("""
             select object_key::text from downloads
+            union all select id::text || '-original' from video_jobs
             union all select id::text || '-' || variant from media,
               lateral unnest(case kind when 'video' then array['original','thumb','display','stream']
                 when 'image' then array['original','thumb','display'] else array['original'] end) variant

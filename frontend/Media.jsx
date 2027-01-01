@@ -15,7 +15,7 @@ function Thumb({item}){
 
 function Cards({items,select}){
   return <div className="tiles">{items.map(item=>
-    <button type="button" className="tile" key={item.id} onClick={()=>select(item)}>
+    <button type="button" className="tile" key={item.id} data-id={item.id} onClick={()=>select(item)}>
       <Thumb item={item}/>
       <strong>{item.title}</strong>
       <span>{item.kind==='video'?'▶ ':''}{item.listedAt?'В разделе «Видео»':item.visible?'Для читателей':'Только я'} · {size(item.bytes)}</span>
@@ -93,14 +93,41 @@ export function Media({kind,pick}){
   const [query,setQuery]=useState(''),[type,setType]=useState(kind||''),[visibility,setVisibility]=useState('')
   const [status,setStatus]=useState('Загрузка…'),[busy,setBusy]=useState(false)
   const input=useRef()
-  useEffect(()=>{api('media').then(data=>{setFiles(data);setStatus('')}).catch(e=>setStatus(e.message))},[])
+  const [jobs,setJobs]=useState([]),[revision,reload]=useState(0)
+  const [queueError,setQueueError]=useState('')
+  useEffect(()=>{
+    let active=true,timer
+    async function refresh(){
+      try{
+        const pending=kind&&kind!=='video'?[]:await api('video-jobs')
+        if(!active)return
+        const items=await api('media')
+        if(!active)return
+        setFiles(items);setJobs(pending);setQueueError('')
+        setStatus(old=>old==='Загрузка…'?'':old)
+        if(pending.some(job=>job.state!=='failed'))timer=setTimeout(refresh,2500)
+      }catch(e){if(active){setQueueError(e.message);timer=setTimeout(refresh,10000)}}
+    }
+    refresh()
+    return ()=>{active=false;clearTimeout(timer)}
+  },[kind,revision])
+  async function queueAction(job,retry){
+    if(!retry&&!confirm('Удалить исходный файл «'+job.filename+'» из очереди?'))return
+    try{
+      const path='video-jobs/'+job.id
+      if(retry)await api(path+'/retry',{})
+      else await api(path,null,'DELETE')
+    }catch(e){setStatus(e.message)}
+    finally{reload(v=>v+1)}
+  }
   function update(asset){setFiles(old=>[asset,...old.filter(a=>a.id!==asset.id)])}
   async function upload(list){
     if(!list.length||busy)return
     setBusy(true)
     const errors=[]
+    let queued=0
     for(const [i,file] of list.entries()){
-      setStatus('Загрузка и обработка · '+(i+1)+' из '+list.length+' · '+file.name)
+      setStatus('Загрузка · '+(i+1)+' из '+list.length+' · '+file.name)
       try{
         const video=/\.(mp4|mov|webm)$/i.test(file.name)
         if(kind==='video'&&!video)throw Error('Выберите MP4, MOV или WebM.')
@@ -109,12 +136,18 @@ export function Media({kind,pick}){
         const form=new FormData()
         form.append('file',file)
         const asset=await api('media',form)
+        if(asset.state){
+          queued++
+          setQuery('');setVisibility('');setType(kind||'')
+          reload(v=>v+1)
+          continue
+        }
         update(asset)
         setQuery('');setVisibility('');setType(kind||'')
         if(list.length===1)setSelected(asset)
       }catch(e){errors.push(file.name+' — '+e.message)}
     }
-    setStatus(errors.length?errors.join(' · '):'Загружено файлов — '+list.length+'. Новые файлы видны только вам.')
+    setStatus(errors.length?errors.join(' · '):queued?'Отправлено в обработку · '+queued+'. Когда видео появится ниже, откройте его для публикации.':'Загружено файлов — '+list.length+'. Новые файлы видны только вам.')
     setBusy(false)
   }
   const filtered=files.filter(f=>(!type||f.kind===type)&&(!visibility||visibility===(f.visible?'public':'private'))&&
@@ -127,6 +160,17 @@ export function Media({kind,pick}){
       <button type="button" disabled={busy} className="primary" onClick={()=>input.current.click()}>{kind==='video'?'+ Загрузить видео':'+ Загрузить файлы'}</button>
     </div>
     {status&&<p role="status">{status}</p>}
+    {queueError&&<p role="alert">{queueError}</p>}
+    {!!jobs.length&&<section className="video-queue">
+      <h3>Очередь видео · {jobs.length}</h3>
+      <p>После окончания загрузки вкладку можно закрыть. Обработка продолжится на сервере. Готовые видео видны только вам.</p>
+      {jobs.map(job=><div key={job.id} className="row">
+        <div><b>{job.filename}</b> · {size(job.bytes)}
+          <div>{job.state==='processing'?'Создаём превью и MP4…':job.state==='queued'?'Ожидает обработки':job.error}</div></div>
+        {job.state==='failed'&&<button type="button" onClick={()=>queueAction(job,true)}>Повторить</button>}
+        {job.state!=='processing'&&<button type="button" onClick={()=>queueAction(job,false)}>Убрать из очереди</button>}
+      </div>)}
+    </section>}
     <div className="filters">
       <input type="search" aria-label="Поиск файлов" placeholder="Поиск по названию, подписи, источнику" value={query} onChange={e=>setQuery(e.target.value)}/>
       {!kind&&<select aria-label="Тип файла" value={type} onChange={e=>setType(e.target.value)}>

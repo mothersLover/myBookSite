@@ -1,17 +1,24 @@
-"""Run only with the disposable kuzstoragecheck app on localhost:18089."""
+"""Run only with the disposable kuzvideocheck app on localhost:18089."""
 from backups import api, base, urlopen, Request, client, root, wait, uuid, io, zipfile
 import subprocess
 from urllib.error import HTTPError
 
 def inside(*args):
-    return subprocess.check_output(['docker','exec','kuzstoragecheck-app-1',*args])
+    return subprocess.check_output(['docker','exec','kuzvideocheck-app-1',*args])
 
-assert '18089' in subprocess.check_output(['docker','port','kuzstoragecheck-app-1','8080'],text=True)
+assert '18089' in subprocess.check_output(['docker','port','kuzvideocheck-app-1','8080'],text=True)
 clip=inside('ffmpeg','-v','error','-f','lavfi','-i','color=c=blue:s=320x240:d=1',
             '-metadata','title='+uuid.uuid4().hex,'-c:v','libx264','-movflags','frag_keyframe+empty_moov','-f','mp4','-')
 asset=api('media',b'--boundary\r\nContent-Disposition: form-data; name="file"; filename="clip.mp4"\r\n'
     b'Content-Type: video/mp4\r\n\r\n'+clip+b'\r\n--boundary--\r\n','multipart/form-data; boundary=boundary')
 uid=asset['id']
+import time
+for _ in range(60):
+    results=[m for m in api('media') if m['id']==uid]
+    if results:
+        asset=results[0]
+        break
+    time.sleep(.5)
 assert not asset['archived']
 api('media/'+uid,dict(asset,visible=True,listed=True,ai=True,description='test'))
 stream=base+'/media/'+uid+'/stream'

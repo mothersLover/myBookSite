@@ -1,6 +1,9 @@
 .media-library .dropzone,.media-library .filters,.chosen{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
 .media-library .dropzone{background:#f2f4f3;border:2px dashed #9ba6ab;padding:24px;justify-content:space-between}
 .media-library .dropzone input[hidden]{display:none}
+.video-queue{background:#f2f4f3;padding:16px;margin:12px 0}
+.video-queue .row{padding:10px 0;border-top:1px solid #ccd3d0}
+.video-queue .row>div{flex:1 1 235px;min-width:0;overflow-wrap:anywhere}
 .media-library .dropzone p{color:#4b555b;font-size:16px;margin:6px 0 0}
 .media-library .filters{margin:24px 0}
 .media-library .filters input[type=search]{flex:1 1 270px;min-width:0}

@@ -37,7 +37,7 @@ class MediaStorage {
             Files.deleteIfExists(path(id,v));
     }
 
-    private static final Set<String> VIDEO=Set.of("mp4","mov","webm");
+    static final Set<String> VIDEO=Set.of("mp4","mov","webm");
 
     synchronized Path card(UUID id,String extension) throws IOException {
         var file=path(id,"card");
@@ -56,7 +56,7 @@ class MediaStorage {
 
     private void convert(UUID id,String ext,String variant,String... args) throws IOException {
         boolean archived=variant.equals("card")&&VIDEO.contains(ext)&&Files.notExists(path(id,"original"));
-        var cmd=new ArrayList<>(List.of("ffmpeg","-v","error","-nostdin","-threads","2",
+        var cmd=new ArrayList<>(List.of("ffmpeg","-v","error","-nostdin","-filter_threads","1","-threads","2",
             "-protocol_whitelist","file","-f",archived?"mov":DEMUXERS.get(ext),"-i",path(id,archived?"stream":"original").toString(),
             "-map_metadata","-1","-threads","2"));
         cmd.addAll(List.of(args));
@@ -82,6 +82,11 @@ class MediaStorage {
             throw new ResponseStatusException(BAD_REQUEST,"До 100 МБ для картинок и документов.");
         Path source=path(id,"original");
         file.transferTo(source);
+        return process(id,ext);
+    }
+
+    String process(UUID id,String ext) throws IOException {
+        Path source=path(id,"original");
         if (!DEMUXERS.containsKey(ext)) {
             if (document(source,ext))return "document";
             throw new ResponseStatusException(BAD_REQUEST,"Нужен JPG, PNG, WebP, MP4, MOV, WebM, PDF, EPUB или DOCX.");

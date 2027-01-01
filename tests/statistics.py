@@ -3,7 +3,9 @@ from backups import api, base, client, Request, uuid, json, urlopen
 from urllib.error import HTTPError
 
 assert urlopen(base+'/admin/api/stats').url.endswith('/login')
-book=api('books')[0]['id']
+details=next(d for b in api('books') if b['released'] and 'pdf' in (d:=api('books/'+str(b['id'])))['formats'])
+book=details['book']['id']
+chapter=next(c['id'] for c in details['chapters'] if c['published'])
 reader=str(uuid.uuid4())
 def send(kind='book',item=str(book),ua='Mozilla/5.0 Chrome/130',site='same-origin',user=reader,
          seconds=0,finished=False,opener=urlopen):
@@ -21,10 +23,10 @@ send(seconds=5000)
 assert api('stats')['summary']==before
 send()
 send()
-send('chapter',1)
-send('chapter',1,seconds=25,finished=True)
+send('chapter',chapter)
+send('chapter',chapter,seconds=25,finished=True)
 send('pdf')
-report=api('stats?days=1')
+report=api('stats')
 after=report['summary']
 for name,inc in dict(visitors=1,views=3,readers=1,downloads=1,seconds=25).items():
     assert after[name]-before[name]==inc,report

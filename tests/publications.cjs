@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert'),fs=require(
 ;(async()=>{
 let browser=await chromium.launch({channel:'chrome'})
 try{
-const base='http://127.0.0.1:18081'
+const base=process.env.VIDEO_TEST==='1'?'http://127.0.0.1:18089':'http://127.0.0.1:18081'
 const p=await browser.newPage({baseURL:base})
 p.setDefaultTimeout(8000)
 p.on('pageerror',e=>console.log(e.message))
@@ -91,6 +91,7 @@ if(process.argv[2]){
   const response=p.waitForResponse(r=>r.url().endsWith('/api/media')&&r.request().method()==='POST')
   await p.locator('.dropzone input').setInputFiles(process.argv[2])
   const file=await (await response).json()
+  await p.locator('.tile[data-id="'+file.id+'"]').click({timeout:90000})
   const path='/videos/'+file.id
   assert.equal((await guest.request.get(path)).status(),404)
   await p.getByLabel('Название',{exact:true}).fill('Трейлер '+key)

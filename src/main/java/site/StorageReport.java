@@ -33,6 +33,13 @@ class StorageReport {
             }
         }
         int missing=0;
+        for(var id:db.sql("select id from video_jobs").query(UUID.class).list()){
+            for(String suffix:List.of("original","thumb","display","stream")){
+                Long bytes=objects.remove(id+"-"+suffix);
+                if(bytes!=null)sizes.merge("queue",bytes,Long::sum);
+                else if(suffix.equals("original"))missing++;
+            }
+        }
         for(var name:db.sql("select object_key::text from downloads").query(String.class).list()){
             var bytes=objects.remove(name);
             if(bytes==null)missing++;
