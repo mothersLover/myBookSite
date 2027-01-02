@@ -57,7 +57,8 @@ export function Details({initial,close,update,remove}){
     <div className="row"><h2>Сведения о файле</h2><button onClick={exit}>Закрыть</button></div>
     <div className="metadata">
       <section>
-        {file.kind==='video'?<video controls poster={url(file,'display')} src={url(file,'stream')}/>:
+        {file.kind==='video'?<video controls playsInline preload="metadata" poster={url(file,'display')}>
+          <source src={url(file,'stream.mp4')} type="video/mp4"/></video>:
           visual?<img alt={file.description} src={url(file,'display')}/>:<Thumb item={file}/>}
         <p>{file.filename} · {size(file.bytes)}</p>
         {file.archived?<p>Оригинал в резервной копии. <a href={url(file,'stream')} download>Скачать MP4</a></p>:

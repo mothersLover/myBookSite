@@ -83,6 +83,8 @@ header{gap:12px}
 .hero .bookcover img{object-fit:contain;object-position:center}
 .attachment{margin:1em 0 2em}
 .attachment img,.attachment video{display:block;max-height:78vh;max-width:100%;margin:auto}
+.attachment video{width:100%;object-fit:contain;background:#111;max-height:78svh}
+.attachment .open-video{display:block;width:fit-content;margin:6px auto;padding:8px;font-size:16px}
 .attribution{display:block;text-align:center;text-indent:0;font:16px/1.5 'Jost Variable',sans-serif;opacity:.85;margin-top:8px}
 .prose img:has(+.attribution){margin-bottom:0}
 .prose .attribution{margin-bottom:1.5em}

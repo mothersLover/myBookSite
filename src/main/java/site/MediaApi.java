@@ -130,7 +130,36 @@ public class MediaApi {
         return true;
     }
 
-    @GetMapping("/media/{id}/{variant:thumb|display|stream|original}")
+    @GetMapping({"/media/{id}/stream","/media/{id}/stream.mp4"})
+    ResponseEntity<FileSystemResource> video(@PathVariable UUID id,HttpServletRequest request) throws IOException {
+        var asset=library.find(id,request.isUserInRole("ADMIN"));
+        if(asset==null||!asset.kind().equals("video"))throw new ResponseStatusException(NOT_FOUND);
+        var file=new FileSystemResource(storage.path(id,"stream"));
+        if(!file.isReadable())throw new ResponseStatusException(NOT_FOUND);
+        long length=file.contentLength();
+        String range=request.getHeader(HttpHeaders.RANGE);
+        // Spring otherwise includes the entire Resource in a 416 response.
+        if(range!=null){
+            try{
+                var ranges=HttpRange.parseRanges(range);
+                if(ranges.isEmpty())throw new IllegalArgumentException();
+                HttpRange.toResourceRegions(ranges,file);
+                for(var part:ranges)if(part.getRangeEnd(length)<part.getRangeStart(length))
+                    throw new IllegalArgumentException();
+            }catch(IllegalArgumentException ex){
+                return ResponseEntity.status(416).cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.ACCEPT_RANGES,"bytes").header(HttpHeaders.CONTENT_RANGE,"bytes */"+length)
+                    .contentLength(0).build();
+            }
+        }
+        // Let Spring stream valid ranges. Do not validate a fragment against a whole-file ETag.
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().noTransform())
+            .header(HttpHeaders.ACCEPT_RANGES,"bytes")
+            .header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=\"video.mp4\"")
+            .contentType(MediaType.parseMediaType("video/mp4")).body(file);
+    }
+
+    @GetMapping("/media/{id}/{variant:thumb|display|original}")
     ResponseEntity<FileSystemResource> serve(@PathVariable UUID id,@PathVariable String variant,HttpServletRequest request){
         boolean admin=request.isUserInRole("ADMIN");
         Asset asset=library.find(id,admin);
@@ -140,9 +169,7 @@ public class MediaApi {
             if(!admin&&!asset.kind().equals("document"))throw new ResponseStatusException(NOT_FOUND);
             builder.contentType(MediaType.APPLICATION_OCTET_STREAM).header("Content-Disposition",
                 ContentDisposition.attachment().filename(asset.filename(),java.nio.charset.StandardCharsets.UTF_8).build().toString());
-        }else if(variant.equals("stream")&&asset.kind().equals("video")){
-            builder.contentType(MediaType.parseMediaType("video/mp4"));
-        }else if(!variant.equals("stream")&&!asset.kind().equals("document")){
+        }else if(!asset.kind().equals("document")){
             builder.contentType(MediaType.parseMediaType("image/webp"));
         }else throw new ResponseStatusException(NOT_FOUND);
         var file=new FileSystemResource(storage.path(id,variant));

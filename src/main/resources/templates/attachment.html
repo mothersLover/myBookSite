@@ -1,7 +1,12 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="media(asset)" class="attachment">
 <img th:if="${asset.kind == 'image'}" th:src="|/media/${asset.id}/display|"
  th:srcset="|/media/${asset.id}/thumb 480w, /media/${asset.id}/display 1600w|" sizes="(max-width:740px) 95vw, 700px" th:alt="${asset.description}">
-<video th:if="${asset.kind == 'video'}" controls playsinline preload="none" th:poster="|/media/${asset.id}/display|" th:src="|/media/${asset.id}/stream|" th:aria-label="${asset.description}"></video>
+<th:block th:if="${asset.kind == 'video'}">
+<video controls playsinline preload="metadata" th:poster="|/media/${asset.id}/display|" th:aria-label="${asset.description}">
+<source th:src="|/media/${asset.id}/stream.mp4|" type="video/mp4">
+</video>
+<a class="open-video" th:href="|/media/${asset.id}/stream.mp4|" target="_blank" rel="noopener">Открыть видео отдельно ↗</a>
+</th:block>
 <a th:if="${asset.kind == 'document'}" th:href="|/media/${asset.id}/original|">Скачать «[[${asset.title}]]» · [[${#strings.toUpperCase(asset.extension)}]]</a>
 <p class="attribution" th:text="${asset.attribution()}"></p>
 </div>

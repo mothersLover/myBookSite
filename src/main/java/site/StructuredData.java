@@ -90,7 +90,7 @@ public final class StructuredData {
         String media="/media/"+asset.id();
         String id=media+"#video";
         var node=entity("VideoObject",id,asset.title())
-            .put("thumbnailUrl",base+media+"/display").put("contentUrl",base+media+"/stream")
+            .put("thumbnailUrl",base+media+"/display").put("contentUrl",base+media+"/stream.mp4")
             .put("encodingFormat","video/mp4")
             .put("uploadDate",timestamp(asset.listedAt()!=null?asset.listedAt():asset.created()));
         if(!asset.description().isBlank())node.put("description",asset.description());
